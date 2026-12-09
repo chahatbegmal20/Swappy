@@ -71,6 +71,21 @@ class Settings(BaseSettings):
     TWITTER_CLIENT_ID: str = ""
     TWITTER_CLIENT_SECRET: str = ""
 
+    # Studio Agents — one shared free-tier Gemini Developer API key (AI Studio).
+    # Users do not paste keys; set this on the API host / ECS task env.
+    GOOGLE_API_KEY: str = ""
+    GEMINI_API_KEY: str = ""  # alias accepted if GOOGLE_API_KEY is blank
+    # Comma-separated free Flash/Lite model ids allowed for Studio Agents.
+    AGENT_FREE_MODELS: str = (
+        "gemini-flash-lite-latest,"
+        "gemini-flash-latest,"
+        "gemini-3.5-flash-lite,"
+        "gemini-3.5-flash"
+    )
+    AGENT_DEFAULT_MODEL: str = "gemini-flash-lite-latest"
+    # Soft cap so one account cannot drain the shared free quota.
+    AGENT_DAILY_CHAT_LIMIT: int = 40
+
     model_config = SettingsConfigDict(
         env_file=str(ENV_FILE),
         env_file_encoding="utf-8",
@@ -162,6 +177,22 @@ class Settings(BaseSettings):
             "/api/v1/auth/social/google/callback"
         )
 
+    def agent_free_model_ids(self) -> list[str]:
+        ids = [
+            m.strip()
+            for m in (self.AGENT_FREE_MODELS or "").split(",")
+            if m.strip()
+        ]
+        return ids or [self.AGENT_DEFAULT_MODEL]
+
+    def resolve_gemini_api_key(self) -> str:
+        """Platform Gemini key for Studio Agents (shared free-tier quota)."""
+        for candidate in (self.GOOGLE_API_KEY, self.GEMINI_API_KEY, os.getenv("GOOGLE_API_KEY", "")):
+            key = (candidate or "").strip()
+            if key:
+                return key
+        return ""
+
     def validate_for_runtime(self) -> None:
         """Fail fast in staging/production when critical secrets are missing."""
         if self.allow_insecure_defaults:
@@ -198,6 +229,11 @@ class Settings(BaseSettings):
             )
         if self.is_production and not (self.S3_BUCKET or "").strip():
             problems.append("S3_BUCKET must be set for production object storage")
+        if not self.resolve_gemini_api_key():
+            logger.warning(
+                "GOOGLE_API_KEY / GEMINI_API_KEY is unset — Studio Agents chat "
+                "will return 503 until a free AI Studio key is configured."
+            )
 
         if problems:
             raise RuntimeError(

@@ -17,7 +17,6 @@ const LANES: {
   label: string;
   hint: string;
   icon: LucideIcon;
-  soon?: boolean;
 }[] = [
   {
     href: "/dashboard",
@@ -38,11 +37,10 @@ const LANES: {
     icon: TrendingUp,
   },
   {
-    href: "/dashboard#agents",
+    href: "/agents",
     label: "Agents",
     hint: "Create",
     icon: Sparkles,
-    soon: true,
   },
   {
     href: "/settings",
@@ -85,15 +83,14 @@ export function StudioShell({
           <nav className="flex flex-1 flex-col gap-1.5">
             {LANES.map((lane) => {
               const active =
-                !lane.soon &&
-                (pathname === lane.href ||
-                  (lane.href !== "/dashboard" &&
-                    pathname.startsWith(lane.href)));
+                pathname === lane.href ||
+                (lane.href !== "/dashboard" &&
+                  pathname.startsWith(lane.href));
               const Icon = lane.icon;
               return (
                 <Link
                   key={lane.href}
-                  href={lane.soon ? "/dashboard#agents" : lane.href}
+                  href={lane.href}
                   className={cn(
                     "group flex items-center gap-3 rounded-xl border px-3 py-3 transition-all",
                     active
@@ -114,7 +111,7 @@ export function StudioShell({
                   <span className="min-w-0">
                     <span className="block text-sm font-medium">{lane.label}</span>
                     <span className="block text-[11px] text-muted-atelier">
-                      {lane.soon ? "Coming soon" : lane.hint}
+                      {lane.hint}
                     </span>
                   </span>
                 </Link>
@@ -127,12 +124,12 @@ export function StudioShell({
           {/* Mobile lane strip */}
           <div className="mb-6 flex gap-2 overflow-x-auto pb-1 lg:hidden">
             {LANES.map((lane) => {
-              const active = !lane.soon && pathname === lane.href;
+              const active = pathname === lane.href || pathname.startsWith(lane.href + "/");
               const Icon = lane.icon;
               return (
                 <Link
                   key={lane.href}
-                  href={lane.soon ? "/dashboard#agents" : lane.href}
+                  href={lane.href}
                   className={cn(
                     "inline-flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-xs",
                     active

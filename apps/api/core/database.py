@@ -45,6 +45,7 @@ async def init_db() -> None:
         ContentScore,
         TrendSignal,
         OAuthState,
+        AgentThread,
     )
 
     logger.info(
@@ -65,6 +66,7 @@ async def init_db() -> None:
                 ContentScore,
                 TrendSignal,
                 OAuthState,
+                AgentThread,
             ],
         )
     except Exception as exc:

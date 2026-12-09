@@ -147,6 +147,35 @@ export interface MarketOverview {
   regional_highlights: { region: string; count: number }[];
 }
 
+export interface AgentModelInfo {
+  id: string;
+  label: string;
+  best_for: string;
+}
+
+export interface AgentStatus {
+  configured: boolean;
+  preferred_model: string;
+  daily_limit: number;
+  chats_used_today: number;
+  chats_remaining_today: number;
+}
+
+export interface AgentChatMessage {
+  role: string;
+  content: string;
+  model?: string | null;
+  created_at?: string | null;
+}
+
+export interface AgentChatResponse {
+  thread_id: string;
+  model: string;
+  reply: string;
+  messages: AgentChatMessage[];
+  chats_remaining_today?: number | null;
+}
+
 class ApiClient {
   private token: string | null = null;
 
@@ -457,6 +486,37 @@ class ApiClient {
 
   async getMarketOverview(): Promise<MarketOverview> {
     return this.request("/api/v1/dashboard/market");
+  }
+
+  // Studio Agents (shared free Gemini on API host)
+  async getAgentModels(): Promise<AgentModelInfo[]> {
+    return this.request("/api/v1/agents/models");
+  }
+
+  async getAgentStatus(): Promise<AgentStatus> {
+    return this.request("/api/v1/agents/status");
+  }
+
+  async updateAgentSettings(data: {
+    preferred_model?: string;
+  }): Promise<AgentStatus> {
+    return this.request("/api/v1/agents/settings", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async agentChat(data: {
+    message: string;
+    model?: string;
+    project_id?: string;
+    include_trends?: boolean;
+    thread_id?: string;
+  }): Promise<AgentChatResponse> {
+    return this.request("/api/v1/agents/chat", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
   }
 }
 

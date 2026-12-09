@@ -248,3 +248,45 @@ class MarketOverview(BaseModel):
     declining_trends: list[TrendResponse] = []
     top_categories: list[dict] = []
     regional_highlights: list[dict] = []
+
+
+# Studio Agents (shared platform Gemini free-tier key)
+class AgentModelInfo(BaseModel):
+    id: str
+    label: str
+    best_for: str
+
+
+class AgentStatusResponse(BaseModel):
+    configured: bool
+    preferred_model: str
+    daily_limit: int
+    chats_used_today: int
+    chats_remaining_today: int
+
+
+class AgentSettingsUpdate(BaseModel):
+    preferred_model: Optional[str] = None
+
+
+class AgentChatMessage(BaseModel):
+    role: str
+    content: str
+    model: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
+class AgentChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=8000)
+    model: Optional[str] = None
+    project_id: Optional[str] = None
+    include_trends: bool = True
+    thread_id: Optional[str] = None
+
+
+class AgentChatResponse(BaseModel):
+    thread_id: str
+    model: str
+    reply: str
+    messages: list[AgentChatMessage] = []
+    chats_remaining_today: Optional[int] = None

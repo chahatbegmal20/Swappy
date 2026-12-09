@@ -190,7 +190,7 @@ function DashboardContent() {
       <div className="mb-8 grid gap-3 sm:grid-cols-3">
         <Lane title="Score" body="Upload a draft. Feel the prediction." href="/upload" live />
         <Lane title="Radar" body="What’s heating up before you create." href="/trends" live />
-        <Lane title="Agents" body="Create & refine with AI — warming up." href="#agents" live={false} />
+        <Lane title="Agents" body="Create & refine with AI." href="/agents" live />
       </div>
 
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.9fr)]">
@@ -364,24 +364,19 @@ function DashboardContent() {
             <div className="flex flex-wrap items-center gap-3">
               <Sparkles className="h-5 w-5 text-champagne" />
               <h3 className="font-display text-2xl text-pearl">Agent lane</h3>
-              <Badge variant="warning">Coming soon</Badge>
+              <Badge variant="success">Live</Badge>
             </div>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-atelier">
-              Soon you&apos;ll produce, update, and edit with AI agents and MCP
-              tools — without leaving this experience center.
+              Draft hooks, captions, and angles with Gemini Flash on Swappy’s
+              free tier — optionally grounded in a project score and the radar.
             </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              {["Strategist", "Script", "Visuals", "Editor", "Publish"].map(
-                (n) => (
-                  <span
-                    key={n}
-                    className="rounded-lg border border-atelier px-3 py-1.5 text-xs tracking-wide text-muted-atelier"
-                  >
-                    {n}
-                  </span>
-                ),
-              )}
-            </div>
+            <Link
+              href="/agents"
+              className="mt-5 inline-flex items-center gap-2 rounded-xl border border-champagne/40 bg-champagne/10 px-3 py-2 text-sm text-pearl transition hover:bg-champagne/15"
+            >
+              Open Agents
+              <ArrowRight className="h-4 w-4" />
+            </Link>
           </section>
         </div>
 
