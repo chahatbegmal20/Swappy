@@ -33,6 +33,10 @@ class User(Document):
     region: Optional[str] = None
     language: str = "en"
     avatar_url: Optional[str] = None
+    # Studio Agents (shared platform Gemini key; soft per-user daily cap)
+    preferred_agent_model: str = "gemini-flash-lite-latest"
+    agent_chats_day: Optional[str] = None  # YYYY-MM-DD UTC
+    agent_chats_today: int = 0
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
@@ -180,4 +184,22 @@ class OAuthState(Document):
         name = "oauth_states"
         indexes = [
             [("expires_at", pymongo.ASCENDING)],
+        ]
+
+
+class AgentThread(Document):
+    """Light chat history for Studio Agents (capped to protect free-tier TPM)."""
+
+    id: str = Field(default_factory=new_uuid)
+    user_id: str
+    project_id: Optional[str] = None
+    # [{role, content, model?, created_at}]
+    messages: list[dict] = Field(default_factory=list)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+    class Settings:
+        name = "agent_threads"
+        indexes = [
+            [("user_id", pymongo.ASCENDING), ("updated_at", pymongo.DESCENDING)],
         ]

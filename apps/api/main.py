@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from apps.api.core.config import settings
 from apps.api.core.database import init_db
-from apps.api.routers import auth, dashboard, projects, scoring, trends, uploads
+from apps.api.routers import agents, auth, dashboard, projects, scoring, trends, uploads
 from apps.api.services.trend_service import seed_demo_trends
 
 
@@ -64,6 +64,7 @@ app.include_router(projects.router, prefix=API_PREFIX)
 app.include_router(scoring.router, prefix=API_PREFIX)
 app.include_router(trends.router, prefix=API_PREFIX)
 app.include_router(dashboard.router, prefix=API_PREFIX)
+app.include_router(agents.router, prefix=API_PREFIX)
 
 
 @app.get("/health")
