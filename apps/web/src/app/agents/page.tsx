@@ -44,13 +44,11 @@ function AgentsContent() {
     queryFn: () => api.getProjects(),
   });
 
-  useEffect(() => {
-    if (!model && statusQuery.data?.preferred_model) {
-      setModel(statusQuery.data.preferred_model);
-    } else if (!model && modelsQuery.data?.[0]?.id) {
-      setModel(modelsQuery.data[0].id);
-    }
-  }, [model, statusQuery.data, modelsQuery.data]);
+  const selectedModel =
+    model ||
+    statusQuery.data?.preferred_model ||
+    modelsQuery.data?.[0]?.id ||
+    "";
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -60,7 +58,7 @@ function AgentsContent() {
     mutationFn: () =>
       api.agentChat({
         message: message.trim(),
-        model: model || undefined,
+        model: selectedModel || undefined,
         project_id: projectId || undefined,
         include_trends: includeTrends,
         thread_id: threadId,
@@ -78,9 +76,9 @@ function AgentsContent() {
   });
 
   const modelHint = useMemo(() => {
-    const found = modelsQuery.data?.find((m) => m.id === model);
+    const found = modelsQuery.data?.find((m) => m.id === selectedModel);
     return found?.best_for || "Free-tier Flash family";
-  }, [model, modelsQuery.data]);
+  }, [selectedModel, modelsQuery.data]);
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -117,7 +115,7 @@ function AgentsContent() {
             Model
           </span>
           <select
-            value={model}
+            value={selectedModel}
             onChange={(e) => setModel(e.target.value)}
             className="w-full rounded-xl border border-atelier bg-surface-raised px-3 py-2.5 text-sm text-pearl focus:border-champagne focus:outline-none"
           >

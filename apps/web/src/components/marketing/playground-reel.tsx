@@ -65,11 +65,6 @@ export function PlaygroundReel() {
     return () => window.clearInterval(id);
   }, [playing, style]);
 
-  useEffect(() => {
-    setFrame(0);
-    setProgress(0);
-  }, [style.id]);
-
   return (
     <article
       ref={rootRef}
@@ -91,7 +86,11 @@ export function PlaygroundReel() {
             <button
               key={item.id}
               type="button"
-              onClick={() => setStyle(item)}
+              onClick={() => {
+                setStyle(item);
+                setFrame(0);
+                setProgress(0);
+              }}
               className={`rounded-lg border px-3 py-2 text-xs tracking-wide transition-colors ${
                 style.id === item.id
                   ? "border-champagne bg-champagne/10 text-pearl"
