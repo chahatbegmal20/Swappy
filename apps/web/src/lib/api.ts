@@ -182,8 +182,13 @@ class ApiClient {
   setToken(token: string | null) {
     this.token = token;
     if (typeof window !== "undefined") {
-      if (token) localStorage.setItem("swappy_token", token);
-      else localStorage.removeItem("swappy_token");
+      if (token) {
+        localStorage.setItem("swappy_token", token);
+        sessionStorage.setItem("swappy_last_active", String(Date.now()));
+      } else {
+        localStorage.removeItem("swappy_token");
+        sessionStorage.removeItem("swappy_last_active");
+      }
     }
   }
 
@@ -228,6 +233,9 @@ class ApiClient {
             : detail
               ? JSON.stringify(detail)
               : `HTTP ${res.status}`;
+      if (res.status === 401 && typeof window !== "undefined") {
+        void import("./session").then((mod) => mod.endSession());
+      }
       throw new Error(message);
     }
 

@@ -7,6 +7,7 @@ import {
   BarChart3,
   Upload,
   TrendingUp,
+  Sparkles,
   LogOut,
   User,
   Menu,
@@ -20,6 +21,7 @@ const appLinks = [
   { href: "/dashboard", label: "Command", icon: BarChart3 },
   { href: "/upload", label: "Score", icon: Upload },
   { href: "/trends", label: "Radar", icon: TrendingUp },
+  { href: "/agents", label: "Agents", icon: Sparkles },
   { href: "/settings", label: "Atelier", icon: User },
 ];
 

@@ -53,8 +53,8 @@ const SIGNAL_TYPES = [
 ] as const;
 
 const SOURCES = [
-  { id: "google_trends", label: "Google Trends" },
-  { id: "All", label: "All sources" },
+  { id: "All", label: "All reference feeds" },
+  { id: "google_trends", label: "Google public feed" },
   { id: "reddit", label: "Reddit" },
   { id: "hackernews", label: "Hacker News" },
 ] as const;
@@ -191,7 +191,7 @@ export default function TrendsExplorerPage() {
   return (
     <StudioShell
       title="Radar"
-      subtitle="Latest Google Trends topics, refreshed live from Google’s public feeds."
+      subtitle="Reference trends for what to make next. Public feeds include Google, Reddit, and Hacker News."
       actions={
         <Button
           variant="outline"
@@ -205,7 +205,7 @@ export default function TrendsExplorerPage() {
               refreshMutation.isPending && "animate-spin",
             )}
           />
-          Refresh Google Trends
+          Refresh reference trends
         </Button>
       }
     >
@@ -217,11 +217,11 @@ export default function TrendsExplorerPage() {
         <Flame className="h-5 w-5 text-champagne" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-pearl">
-            Live Google Trends
+            Reference trends
             {googleCount > 0 ? ` · ${googleCount} topics` : ""}
           </p>
           <p className="text-xs text-muted-atelier">
-            Sourced from Google Trends daily RSS across major regions. Auto-refreshes when you open this page.
+            Pulled from public trend feeds, including Google. Opens a reference link for the topic — not a raw source dump.
           </p>
         </div>
         {refreshMutation.isPending && (
@@ -240,57 +240,55 @@ export default function TrendsExplorerPage() {
         />
       </div>
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        {SOURCES.map((src) => (
-          <button
-            key={src.id}
-            onClick={() => setSelectedSource(src.id)}
-            className={cn(
-              "rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
-              selectedSource === src.id
-                ? "border-champagne bg-champagne/10 text-champagne"
-                : "border-atelier bg-surface text-muted-atelier hover:text-pearl",
-            )}
+      <div className="mb-8 grid gap-3 sm:grid-cols-3">
+        <label className="space-y-1.5">
+          <span className="text-[11px] uppercase tracking-[0.18em] text-muted-atelier">
+            Feed
+          </span>
+          <select
+            value={selectedSource}
+            onChange={(e) => setSelectedSource(e.target.value)}
+            className="w-full rounded-xl border border-atelier bg-surface-raised px-3 py-2.5 text-sm text-pearl focus:border-champagne focus:outline-none"
           >
-            {src.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="mb-4 flex flex-wrap gap-2">
-        {CATEGORIES.map((cat) => (
-          <button
-            key={cat}
-            onClick={() => setSelectedCategory(cat)}
-            className={cn(
-              "rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
-              selectedCategory === cat
-                ? "border-champagne bg-champagne/10 text-champagne"
-                : "border-atelier bg-surface text-muted-atelier hover:text-pearl",
-            )}
+            {SOURCES.map((src) => (
+              <option key={src.id} value={src.id}>
+                {src.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="space-y-1.5">
+          <span className="text-[11px] uppercase tracking-[0.18em] text-muted-atelier">
+            Category
+          </span>
+          <select
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            className="w-full rounded-xl border border-atelier bg-surface-raised px-3 py-2.5 text-sm text-pearl focus:border-champagne focus:outline-none"
           >
-            {cat}
-          </button>
-        ))}
-      </div>
-
-      <div className="mb-8 flex flex-wrap gap-2">
-        {SIGNAL_TYPES.map((signal) => (
-          <button
-            key={signal}
-            onClick={() => setSelectedSignal(signal)}
-            className={cn(
-              "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-              selectedSignal === signal
-                ? signal === "All"
-                  ? "border-champagne/40 bg-champagne/10 text-pearl"
-                  : getSignalTypeColor(signal.toLowerCase())
-                : "border-atelier bg-surface text-muted-atelier hover:text-pearl",
-            )}
+            {CATEGORIES.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="space-y-1.5">
+          <span className="text-[11px] uppercase tracking-[0.18em] text-muted-atelier">
+            Signal
+          </span>
+          <select
+            value={selectedSignal}
+            onChange={(e) => setSelectedSignal(e.target.value)}
+            className="w-full rounded-xl border border-atelier bg-surface-raised px-3 py-2.5 text-sm text-pearl focus:border-champagne focus:outline-none"
           >
-            {signal}
-          </button>
-        ))}
+            {SIGNAL_TYPES.map((signal) => (
+              <option key={signal} value={signal}>
+                {signal}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       {loading ? (
@@ -302,7 +300,7 @@ export default function TrendsExplorerPage() {
           <Search className="mb-3 h-10 w-10" />
           <p className="text-lg font-medium text-pearl">No trends found</p>
           <p className="mt-1 text-sm">
-            Try Refresh Google Trends, or switch source / filters
+            Try Refresh reference trends, or change the filters above
           </p>
         </div>
       ) : (
@@ -342,7 +340,7 @@ export default function TrendsExplorerPage() {
                       onClick={(e) => e.stopPropagation()}
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
-                      Source
+                      Reference
                     </a>
                   </div>
 
@@ -356,18 +354,16 @@ export default function TrendsExplorerPage() {
                     >
                       {trend.signal_type}
                     </span>
-                    {isGoogle && (
-                      <span className="inline-flex items-center rounded-full border border-champagne/30 bg-champagne/10 px-2 py-0.5 text-[10px] font-medium text-champagne">
-                        Google Trends
-                      </span>
-                    )}
+                    <span className="inline-flex items-center rounded-full border border-champagne/30 bg-champagne/10 px-2 py-0.5 text-[10px] font-medium text-champagne">
+                      Reference
+                    </span>
                   </div>
 
                   <div className="mt-4 flex items-center gap-4 text-xs text-muted-atelier">
                     {source && (
                       <span className="flex items-center gap-1">
                         <Globe className="h-3 w-3" />
-                        {isGoogle ? "google trends" : source}
+                        {isGoogle ? "Google public feed" : source}
                       </span>
                     )}
                     {region && <span>{region}</span>}
