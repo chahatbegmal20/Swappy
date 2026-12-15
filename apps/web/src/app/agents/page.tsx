@@ -77,7 +77,7 @@ function AgentsContent() {
 
   const modelHint = useMemo(() => {
     const found = modelsQuery.data?.find((m) => m.id === selectedModel);
-    return found?.best_for || "Free-tier Flash family";
+    return found?.best_for || "Groq free model";
   }, [selectedModel, modelsQuery.data]);
 
   const onSubmit = (e: FormEvent) => {
@@ -92,7 +92,7 @@ function AgentsContent() {
   return (
     <StudioShell
       title="Agents"
-      subtitle="Ask for hooks, captions, and angles — powered by Swappy’s free Gemini tier."
+      subtitle="Ask for hooks, captions, and angles — powered by Swappy’s free Groq models."
       actions={
         typeof remaining === "number" ? (
           <span className="rounded-xl border border-atelier px-3 py-1.5 text-xs text-muted-atelier">
@@ -104,8 +104,8 @@ function AgentsContent() {
       {!configured && (
         <div className="mb-6 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-pearl">
           Agents is not configured on the API yet. An admin needs to set{" "}
-          <code className="text-champagne">GOOGLE_API_KEY</code> from Google AI
-          Studio on the server.
+          <code className="text-champagne">GROQ_API_KEY</code> from Groq on the
+          server.
         </div>
       )}
 

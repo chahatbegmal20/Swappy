@@ -71,18 +71,14 @@ class Settings(BaseSettings):
     TWITTER_CLIENT_ID: str = ""
     TWITTER_CLIENT_SECRET: str = ""
 
-    # Studio Agents — one shared free-tier Gemini Developer API key (AI Studio).
-    # Users do not paste keys; set this on the API host / ECS task env.
-    GOOGLE_API_KEY: str = ""
-    GEMINI_API_KEY: str = ""  # alias accepted if GOOGLE_API_KEY is blank
-    # Comma-separated free Flash/Lite model ids allowed for Studio Agents.
+    # Studio Agents — one shared Groq key (free tier). Users do not paste keys.
+    GROQ_API_KEY: str = ""
     AGENT_FREE_MODELS: str = (
-        "gemini-flash-lite-latest,"
-        "gemini-flash-latest,"
-        "gemini-3.5-flash-lite,"
-        "gemini-3.5-flash"
+        "openai/gpt-oss-20b,"
+        "openai/gpt-oss-120b,"
+        "qwen/qwen3.8-27b"
     )
-    AGENT_DEFAULT_MODEL: str = "gemini-flash-lite-latest"
+    AGENT_DEFAULT_MODEL: str = "openai/gpt-oss-20b"
     # Soft cap so one account cannot drain the shared free quota.
     AGENT_DAILY_CHAT_LIMIT: int = 40
 
@@ -185,9 +181,9 @@ class Settings(BaseSettings):
         ]
         return ids or [self.AGENT_DEFAULT_MODEL]
 
-    def resolve_gemini_api_key(self) -> str:
-        """Platform Gemini key for Studio Agents (shared free-tier quota)."""
-        for candidate in (self.GOOGLE_API_KEY, self.GEMINI_API_KEY, os.getenv("GOOGLE_API_KEY", "")):
+    def resolve_agent_api_key(self) -> str:
+        """Platform Groq key for Studio Agents (shared free-tier quota)."""
+        for candidate in (self.GROQ_API_KEY, os.getenv("GROQ_API_KEY", "")):
             key = (candidate or "").strip()
             if key:
                 return key
@@ -229,10 +225,10 @@ class Settings(BaseSettings):
             )
         if self.is_production and not (self.S3_BUCKET or "").strip():
             problems.append("S3_BUCKET must be set for production object storage")
-        if not self.resolve_gemini_api_key():
+        if not self.resolve_agent_api_key():
             logger.warning(
-                "GOOGLE_API_KEY / GEMINI_API_KEY is unset — Studio Agents chat "
-                "will return 503 until a free AI Studio key is configured."
+                "GROQ_API_KEY is unset — Studio Agents chat will return 503 "
+                "until a free Groq key is configured."
             )
 
         if problems:

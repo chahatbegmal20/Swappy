@@ -367,8 +367,8 @@ function DashboardContent() {
               <Badge variant="success">Live</Badge>
             </div>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-atelier">
-              Draft hooks, captions, and angles with Gemini Flash on Swappy’s
-              free tier — optionally grounded in a project score and the radar.
+              Draft hooks, captions, and angles on Swappy’s free Groq models —
+              optionally grounded in a project score and the radar.
             </p>
             <Link
               href="/agents"

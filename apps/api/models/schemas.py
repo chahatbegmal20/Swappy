@@ -250,7 +250,7 @@ class MarketOverview(BaseModel):
     regional_highlights: list[dict] = []
 
 
-# Studio Agents (shared platform Gemini free-tier key)
+# Studio Agents (shared Groq free-tier key)
 class AgentModelInfo(BaseModel):
     id: str
     label: str
