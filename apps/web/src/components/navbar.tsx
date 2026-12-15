@@ -8,6 +8,7 @@ import {
   Upload,
   TrendingUp,
   Sparkles,
+  Crown,
   LogOut,
   User,
   Menu,
@@ -22,6 +23,7 @@ const appLinks = [
   { href: "/upload", label: "Score", icon: Upload },
   { href: "/trends", label: "Radar", icon: TrendingUp },
   { href: "/agents", label: "Agents", icon: Sparkles },
+  { href: "/subscriptions", label: "Plans", icon: Crown },
   { href: "/settings", label: "Atelier", icon: User },
 ];
 

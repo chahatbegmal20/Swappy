@@ -20,7 +20,7 @@ from apps.api.models.database import (
     User,
     utcnow,
 )
-from apps.api.services import trend_service
+from apps.api.services import subscription_service, trend_service
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +53,18 @@ Rules:
 - Prefer concrete, usable copy over theory.
 - When tools are available, call them before inventing project or trend facts.
 - Keep replies concise unless the user asks for long-form.
+- Never ask the user for API keys.
+"""
+
+PLATINUM_INSTRUCTION = """You are Swappy Studio's Platinum recommendation agent.
+
+The creator already has an in-house score. Your job is a personalised recommendation
+on the project in context: what to change, why it should move, and the next post.
+
+Rules:
+- Use the project score, audience, and trend context. Do not invent metrics.
+- Lead with the recommendation, then one concrete rewrite or angle.
+- Keep it shorter than a full content series unless the user asks.
 - Never ask the user for API keys.
 """
 
@@ -103,9 +115,9 @@ def platform_key_configured() -> bool:
     return bool(settings.resolve_agent_api_key())
 
 
-async def ensure_daily_quota(user: User) -> tuple[int, int]:
+async def ensure_daily_quota(user: User, limit: Optional[int] = None) -> tuple[int, int]:
     """Return (used_today, limit). Raises 429 if the soft daily cap is hit."""
-    limit = max(1, int(settings.AGENT_DAILY_CHAT_LIMIT or 40))
+    limit = max(1, int(limit or settings.AGENT_DAILY_CHAT_LIMIT or 40))
     today = _utc_day()
     if user.agent_chats_day != today:
         user.agent_chats_day = today
@@ -133,16 +145,28 @@ async def bump_daily_quota(user: User) -> None:
     await user.save()
 
 
+def _daily_limit_for(access: str) -> int:
+    if access == "platinum":
+        return 20
+    return max(1, int(settings.AGENT_DAILY_CHAT_LIMIT or 40))
+
+
 def status_payload(user: User) -> dict[str, Any]:
     today = _utc_day()
     used = int(user.agent_chats_today or 0) if user.agent_chats_day == today else 0
-    limit = max(1, int(settings.AGENT_DAILY_CHAT_LIMIT or 40))
+    access = subscription_service.groq_access(user)
+    limit = _daily_limit_for(access)
+    sub = subscription_service.status_for(user)
     return {
         "configured": platform_key_configured(),
-        "preferred_model": user.preferred_agent_model or settings.AGENT_DEFAULT_MODEL,
+        "preferred_model": settings.AGENT_DEFAULT_MODEL,
         "daily_limit": limit,
         "chats_used_today": used,
         "chats_remaining_today": max(0, limit - used),
+        "plan": sub["plan"],
+        "trial_limit": sub["trial_limit"],
+        "trials_remaining": sub["trials_remaining"],
+        "groq_access": access,
     }
 
 
@@ -213,10 +237,7 @@ def _map_groq_response(status_code: int, body: str) -> HTTPException:
     if status_code == 429 or "rate limit" in text or "quota" in text:
         return HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=(
-                "Groq free-tier limit hit. Wait a minute, switch to GPT-OSS 20B, "
-                "or try again later."
-            ),
+            detail="Groq free-tier limit hit. Wait a minute and try again.",
         )
     if status_code in {401, 403} or "invalid api key" in text or "invalid_api_key" in text:
         return HTTPException(
@@ -226,7 +247,7 @@ def _map_groq_response(status_code: int, body: str) -> HTTPException:
     logger.error("Groq chat failed status=%s body=%s", status_code, body[:400])
     return HTTPException(
         status_code=status.HTTP_502_BAD_GATEWAY,
-        detail="Groq agent request failed. Try again, or switch models.",
+        detail="Groq agent request failed. Try again.",
     )
 
 
@@ -237,6 +258,7 @@ async def _run_groq_agent(
     user_message: str,
     project_ctx: dict[str, Any],
     trends_ctx: list[dict[str, Any]],
+    instruction: str,
 ) -> str:
     preamble_parts = [
         "Context for this turn:",
@@ -252,7 +274,7 @@ async def _run_groq_agent(
         "max_tokens": 1200,
         "reasoning_effort": "low",
         "messages": [
-            {"role": "system", "content": CREATOR_COACH_INSTRUCTION},
+            {"role": "system", "content": instruction},
             {"role": "user", "content": composed},
         ],
     }
@@ -317,6 +339,7 @@ async def chat(
     include_trends: bool = True,
     thread_id: Optional[str] = None,
 ) -> dict[str, Any]:
+    _ = model  # Accounts no longer pick a model. Groq stays on the studio default.
     api_key = settings.resolve_agent_api_key()
     if not api_key:
         raise HTTPException(
@@ -327,10 +350,13 @@ async def chat(
             ),
         )
 
-    await ensure_daily_quota(user)
-    chosen_model = resolve_model(model, user.preferred_agent_model)
+    access = subscription_service.require_groq_access(user, project_id=project_id)
+    if access in {"platinum", "radiant"}:
+        await ensure_daily_quota(user, limit=_daily_limit_for(access))
+    chosen_model = resolve_model(None, None)
     project_ctx = await build_project_context(user, project_id)
     trends_ctx = await build_trend_context(include_trends=include_trends)
+    instruction = PLATINUM_INSTRUCTION if access == "platinum" else CREATOR_COACH_INSTRUCTION
 
     reply = await _run_groq_agent(
         api_key=api_key,
@@ -338,14 +364,12 @@ async def chat(
         user_message=message.strip(),
         project_ctx=project_ctx,
         trends_ctx=trends_ctx,
+        instruction=instruction,
     )
 
+    if access == "trial":
+        user.agent_trial_uses = int(user.agent_trial_uses or 0) + 1
     await bump_daily_quota(user)
-
-    if model and model in set(settings.agent_free_model_ids()):
-        if user.preferred_agent_model != chosen_model:
-            user.preferred_agent_model = chosen_model
-            await user.save()
 
     thread: AgentThread | None = None
     if thread_id:
