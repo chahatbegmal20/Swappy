@@ -32,6 +32,7 @@ const marketingLinks = [
   { href: "/#explore", label: "Explore" },
   { href: "/#experience", label: "Experience" },
   { href: "/trends", label: "Radar" },
+  { href: "/subscriptions", label: "Plans" },
 ];
 
 export function Navbar() {

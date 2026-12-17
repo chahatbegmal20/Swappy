@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Sparkles } from "lucide-react";
 
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/lib/store";
-import { AuthGuard } from "@/components/auth-guard";
 import { StudioShell } from "@/components/studio/studio-shell";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -20,22 +20,21 @@ import {
 } from "@/lib/plans";
 
 export default function SubscriptionsPage() {
-  return (
-    <AuthGuard>
-      <SubscriptionsContent />
-    </AuthGuard>
-  );
+  return <SubscriptionsContent />;
 }
 
 function SubscriptionsContent() {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const setUser = useAuthStore((s) => s.setUser);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const [countryCode, setCountryCode] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   const subQuery = useQuery({
     queryKey: ["subscription"],
     queryFn: () => api.getSubscription(),
+    enabled: isAuthenticated,
   });
 
   const country = countryByCode(countryCode || subQuery.data?.country);
@@ -154,9 +153,19 @@ function SubscriptionsContent() {
                 className="mt-6 w-full"
                 variant={featured ? "default" : "outline"}
                 disabled={active || choose.isPending}
-                onClick={() => choose.mutate(plan.id)}
+                onClick={() => {
+                  if (!isAuthenticated) {
+                    router.push("/auth/login");
+                    return;
+                  }
+                  choose.mutate(plan.id);
+                }}
               >
-                {active ? "Current plan" : `Choose ${plan.name}`}
+                {active
+                  ? "Current plan"
+                  : isAuthenticated
+                    ? `Choose ${plan.name}`
+                    : `Sign in for ${plan.name}`}
               </Button>
             </article>
           );
