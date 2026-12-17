@@ -13,9 +13,6 @@ export function HomeFooter() {
         <Link href="/subscriptions" className="hover:text-pearl">
           Plans
         </Link>
-        <Link href="/trends" className="hover:text-pearl">
-          Trends
-        </Link>
         <Link href="/#experience" className="hover:text-pearl">
           Experience
         </Link>

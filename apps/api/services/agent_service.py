@@ -148,6 +148,8 @@ async def bump_daily_quota(user: User) -> None:
 def _daily_limit_for(access: str) -> int:
     if access == "platinum":
         return 20
+    if access == "house":
+        return 80
     return max(1, int(settings.AGENT_DAILY_CHAT_LIMIT or 40))
 
 
@@ -351,7 +353,7 @@ async def chat(
         )
 
     access = subscription_service.require_groq_access(user, project_id=project_id)
-    if access in {"platinum", "radiant"}:
+    if access in subscription_service.GROQ_PLANS:
         await ensure_daily_quota(user, limit=_daily_limit_for(access))
     chosen_model = resolve_model(None, None)
     project_ctx = await build_project_context(user, project_id)

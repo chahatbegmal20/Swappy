@@ -16,6 +16,7 @@ import {
   PLAN_COUNTRIES,
   countryByCode,
   formatPlanPrice,
+  type PlanAudience,
   type PlanId,
 } from "@/lib/plans";
 
@@ -29,6 +30,7 @@ function SubscriptionsContent() {
   const setUser = useAuthStore((s) => s.setUser);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const [countryCode, setCountryCode] = useState<string | null>(null);
+  const [audience, setAudience] = useState<PlanAudience>("individual");
   const [error, setError] = useState("");
 
   const subQuery = useQuery({
@@ -62,7 +64,7 @@ function SubscriptionsContent() {
   return (
     <StudioShell
       title="Subscriptions"
-      subtitle="Two AI uses are free. After that, pick the plan that matches how you want Swappy to help."
+      subtitle="2 free AI recommendations and edits. Then choose Individual or Business, priced per week."
     >
       <section className="mb-8 overflow-hidden rounded-[1.75rem] border border-atelier bg-surface">
         <div className="grid gap-6 p-6 sm:p-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(240px,0.7fr)] lg:items-end">
@@ -72,14 +74,13 @@ function SubscriptionsContent() {
             </p>
             <h2 className="font-display mt-2 text-2xl text-pearl sm:text-3xl">
               {typeof trialsLeft === "number"
-                ? `${trialsLeft} of 2 AI uses left`
-                : "2 free AI uses"}
+                ? `${trialsLeft} of 2 free AI recommendations and edits left`
+                : "2 free AI recommendations and edits"}
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-atelier">
-              Create, update, or ask anything through Groq twice on the house.
-              The third call needs a plan. Silver stays on the in-house scorer.
-              Platinum writes a recommendation on your content. Radiant is the
-              agent that helps you scale it.
+              Start with 2 free AI recommendations and edits. Individual plans
+              keep a personal studio. Business runs from the local equivalent of
+              $79 to $159 a week.
             </p>
           </div>
           <label className="space-y-1.5">
@@ -98,7 +99,7 @@ function SubscriptionsContent() {
               ))}
             </select>
             <span className="block text-xs text-muted-atelier">
-              {country.creators} creator accounts · monthly prices in{" "}
+              {country.creators} creator accounts · weekly prices in{" "}
               {country.currency}
             </span>
           </label>
@@ -109,10 +110,38 @@ function SubscriptionsContent() {
         <p className="mb-4 text-sm text-rose-300">{error}</p>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        {PLANS.map((plan) => {
+      <div className="mb-5 inline-flex rounded-xl border border-atelier bg-surface p-1">
+        {(
+          [
+            ["individual", "Individual"],
+            ["business", "Business"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setAudience(id)}
+            className={cn(
+              "rounded-lg px-4 py-2 text-sm",
+              audience === id
+                ? "bg-champagne/15 text-pearl"
+                : "text-muted-atelier hover:text-pearl",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div
+        className={cn(
+          "grid gap-4",
+          audience === "business" ? "lg:grid-cols-2" : "lg:grid-cols-3",
+        )}
+      >
+        {PLANS.filter((plan) => plan.audience === audience).map((plan) => {
           const active = currentPlan === plan.id;
-          const featured = plan.id === "radiant";
+          const featured = plan.id === "radiant" || plan.id === "house";
           const price = formatPlanPrice(country, country.prices[plan.id]);
           return (
             <article
@@ -140,7 +169,7 @@ function SubscriptionsContent() {
                 {plan.summary}
               </p>
               <p className="font-display mt-4 text-4xl text-pearl">{price}</p>
-              <p className="text-xs text-muted-atelier">per month</p>
+              <p className="text-xs text-muted-atelier">per week</p>
               <ul className="mt-5 flex-1 space-y-2.5">
                 {plan.includes.map((item) => (
                   <li key={item} className="flex gap-2 text-sm text-pearl">
@@ -175,7 +204,7 @@ function SubscriptionsContent() {
       <p className="mt-6 flex items-start gap-2 text-xs leading-relaxed text-muted-atelier">
         <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-champagne" />
         <span>
-          Prices follow the 15 creator markets above and stay in local currency.
+          Weekly prices follow the 15 creator markets above and stay in local currency.
           Choosing a plan turns it on for this account. Card checkout is not
           connected yet, so this does not charge a card.{" "}
           <Link href="/agents" className="text-pearl underline-offset-2 hover:underline">

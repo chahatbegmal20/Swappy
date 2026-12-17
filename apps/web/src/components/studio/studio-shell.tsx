@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/lib/store";
 
 const LANES: {
   href: string;
@@ -69,6 +70,10 @@ export function StudioShell({
   actions?: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const lanes = isAuthenticated
+    ? LANES
+    : LANES.filter((lane) => lane.href !== "/trends");
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-canvas">
@@ -88,7 +93,7 @@ export function StudioShell({
             Experience center
           </p>
           <nav className="flex flex-1 flex-col gap-1.5">
-            {LANES.map((lane) => {
+            {lanes.map((lane) => {
               const active =
                 pathname === lane.href ||
                 (lane.href !== "/dashboard" &&
@@ -130,7 +135,7 @@ export function StudioShell({
         <div className="min-w-0 flex-1 pb-16">
           {/* Mobile lane strip */}
           <div className="mb-6 flex gap-2 overflow-x-auto pb-1 lg:hidden">
-            {LANES.map((lane) => {
+            {lanes.map((lane) => {
               const active = pathname === lane.href || pathname.startsWith(lane.href + "/");
               const Icon = lane.icon;
               return (

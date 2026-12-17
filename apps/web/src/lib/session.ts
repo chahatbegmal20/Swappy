@@ -1,12 +1,14 @@
 import { api } from "./api";
 import { useAuthStore } from "./store";
 
-/** No pointer/keyboard activity for this long ends the session. */
-export const IDLE_MS = 30 * 60 * 1000;
+/** No pointer, keyboard, or scroll activity for this long ends the session. */
+export const IDLE_MS = 60 * 60 * 1000;
 /** Hard cap even if the tab stays active or the JWT is longer. */
 export const MAX_SESSION_MS = 12 * 60 * 60 * 1000;
 
 const LAST_KEY = "swappy_last_active";
+const PING_MS = 60 * 1000;
+let lastPing = 0;
 
 function readJwt(token: string): { exp?: number; iat?: number } | null {
   try {
@@ -21,7 +23,19 @@ function readJwt(token: string): { exp?: number; iat?: number } | null {
 
 export function touchActivity() {
   if (typeof window === "undefined") return;
-  sessionStorage.setItem(LAST_KEY, String(Date.now()));
+  const nowMs = Date.now();
+  const now = String(nowMs);
+  try {
+    localStorage.setItem(LAST_KEY, now);
+    sessionStorage.setItem(LAST_KEY, now);
+  } catch {
+    /* private mode */
+  }
+  if (!api.getToken() || nowMs - lastPing < PING_MS) return;
+  lastPing = nowMs;
+  void api.touchSession().catch(() => {
+    /* a 401 already ends the session */
+  });
 }
 
 /** True when a stored token should no longer keep the studio open. */
@@ -33,7 +47,14 @@ export function sessionInvalid(token: string | null): boolean {
   if (now >= payload.exp * 1000) return true;
   if (payload.iat && now - payload.iat * 1000 > MAX_SESSION_MS) return true;
 
-  const stored = Number(sessionStorage.getItem(LAST_KEY) || "0");
+  let stored = 0;
+  try {
+    stored = Number(
+      localStorage.getItem(LAST_KEY) || sessionStorage.getItem(LAST_KEY) || "0",
+    );
+  } catch {
+    stored = 0;
+  }
   const anchor = stored || (payload.iat ? payload.iat * 1000 : 0);
   if (!anchor || now - anchor > IDLE_MS) return true;
   return false;
@@ -43,6 +64,7 @@ export function endSession() {
   api.setToken(null);
   useAuthStore.getState().logout();
   try {
+    localStorage.removeItem(LAST_KEY);
     sessionStorage.removeItem(LAST_KEY);
   } catch {
     /* ignore */

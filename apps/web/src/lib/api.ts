@@ -197,9 +197,12 @@ class ApiClient {
     if (typeof window !== "undefined") {
       if (token) {
         localStorage.setItem("swappy_token", token);
-        sessionStorage.setItem("swappy_last_active", String(Date.now()));
+        const now = String(Date.now());
+        localStorage.setItem("swappy_last_active", now);
+        sessionStorage.setItem("swappy_last_active", now);
       } else {
         localStorage.removeItem("swappy_token");
+        localStorage.removeItem("swappy_last_active");
         sessionStorage.removeItem("swappy_last_active");
       }
     }
@@ -268,6 +271,10 @@ class ApiClient {
       method: "POST",
       body: JSON.stringify(data),
     });
+  }
+
+  async touchSession(): Promise<{ ok: boolean }> {
+    return this.request("/api/v1/auth/session/touch", { method: "POST" });
   }
 
   async login(email: string, password: string): Promise<TokenResponse> {
@@ -514,7 +521,7 @@ class ApiClient {
   }
 
   async updateSubscription(data: {
-    plan: "silver" | "platinum" | "radiant";
+    plan: "silver" | "platinum" | "radiant" | "studio" | "house";
     country: string;
   }): Promise<SubscriptionStatus> {
     return this.request("/api/v1/subscriptions/me", {
