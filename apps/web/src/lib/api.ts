@@ -220,8 +220,9 @@ class ApiClient {
     path: string,
     options: RequestInit = {},
   ): Promise<T> {
+    const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
     const headers: Record<string, string> = {
-      "Content-Type": "application/json",
+      ...(isForm ? {} : { "Content-Type": "application/json" }),
       ...((options.headers as Record<string, string>) || {}),
     };
 
@@ -558,6 +559,13 @@ class ApiClient {
     return this.request("/api/v1/agents/chat", {
       method: "POST",
       body: JSON.stringify(data),
+    });
+  }
+
+  async agentChatMedia(form: FormData): Promise<AgentChatResponse> {
+    return this.request("/api/v1/agents/chat/media", {
+      method: "POST",
+      body: form,
     });
   }
 }

@@ -3,9 +3,15 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Send, Sparkles } from "lucide-react";
+import { Loader2, Paperclip, Send, Sparkles, X } from "lucide-react";
 
 import { api, type AgentChatMessage } from "@/lib/api";
+import {
+  MEDIA_ACCEPT,
+  WHISPER_MAX_BYTES,
+  captureVideoStill,
+  mediaKind,
+} from "@/lib/media";
 import { AuthGuard } from "@/components/auth-guard";
 import { StudioShell } from "@/components/studio/studio-shell";
 import { Button } from "@/components/ui/button";
@@ -28,11 +34,24 @@ function AgentsContent() {
   const [threadId, setThreadId] = useState<string | undefined>();
   const [messages, setMessages] = useState<AgentChatMessage[]>([]);
   const [error, setError] = useState("");
+  const [modelId, setModelId] = useState("");
+  const [attachment, setAttachment] = useState<File | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
 
   const statusQuery = useQuery({
     queryKey: ["agent-status"],
     queryFn: () => api.getAgentStatus(),
   });
+
+  const modelsQuery = useQuery({
+    queryKey: ["agent-models"],
+    queryFn: () => api.getAgentModels(),
+  });
+
+  useEffect(() => {
+    const preferred = statusQuery.data?.preferred_model;
+    if (preferred && !modelId) setModelId(preferred);
+  }, [statusQuery.data?.preferred_model, modelId]);
 
   const projectsQuery = useQuery({
     queryKey: ["projects"],
@@ -44,17 +63,43 @@ function AgentsContent() {
   }, [messages]);
 
   const chatMutation = useMutation({
-    mutationFn: () =>
-      api.agentChat({
-        message: message.trim(),
-        project_id: projectId || undefined,
-        include_trends: includeTrends,
-        thread_id: threadId,
-      }),
+    mutationFn: async () => {
+      const text = message.trim() || "Look at this media and tell me the next change.";
+      if (!attachment) {
+        return api.agentChat({
+          message: text,
+          model: modelId || undefined,
+          project_id: projectId || undefined,
+          include_trends: includeTrends,
+          thread_id: threadId,
+        });
+      }
+      const kind = mediaKind(attachment.name, attachment.type);
+      const form = new FormData();
+      form.set("message", text);
+      if (modelId) form.set("model", modelId);
+      if (projectId) form.set("project_id", projectId);
+      form.set("include_trends", includeTrends ? "true" : "false");
+      if (threadId) form.set("thread_id", threadId);
+      form.set("filename", attachment.name);
+      form.set("mime", attachment.type || "");
+      if (kind === "video") {
+        const captured = await captureVideoStill(attachment);
+        if (captured) {
+          form.set("duration_seconds", String(captured.durationSeconds));
+          form.set("still", captured.still, "still.jpg");
+        }
+      }
+      if ((kind === "video" || kind === "audio" || kind === "image") && attachment.size <= WHISPER_MAX_BYTES) {
+        form.set("file", attachment, attachment.name);
+      }
+      return api.agentChatMedia(form);
+    },
     onSuccess: (data) => {
       setThreadId(data.thread_id);
       setMessages(data.messages || []);
       setMessage("");
+      setAttachment(null);
       setError("");
       queryClient.invalidateQueries({ queryKey: ["agent-status"] });
     },
@@ -65,14 +110,14 @@ function AgentsContent() {
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!message.trim() || chatMutation.isPending) return;
+    if ((!message.trim() && !attachment) || chatMutation.isPending) return;
     chatMutation.mutate();
   };
 
   const configured = statusQuery.data?.configured ?? true;
   const access = statusQuery.data?.groq_access || "trial";
   const locked = access === "locked";
-  const paid = access === "platinum" || access === "radiant";
+  const paid = ["platinum", "radiant", "studio", "house"].includes(access);
   const trialsLeft = statusQuery.data?.trials_remaining;
   const remaining = statusQuery.data?.chats_remaining_today;
   const usageLabel = paid
@@ -112,7 +157,27 @@ function AgentsContent() {
         </div>
       )}
 
-      <div className="mb-4 grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="mb-4 grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <label className="min-w-0 space-y-1.5">
+          <span className="text-[11px] uppercase tracking-[0.2em] text-muted-atelier">
+            Free model
+          </span>
+          <select
+            value={modelId}
+            onChange={(e) => {
+              const next = e.target.value;
+              setModelId(next);
+              void api.updateAgentSettings({ preferred_model: next }).catch(() => undefined);
+            }}
+            className="h-11 w-full rounded-xl border border-atelier bg-surface-raised px-3 text-sm text-pearl focus:border-champagne focus:outline-none"
+          >
+            {(modelsQuery.data || []).map((model) => (
+              <option key={model.id} value={model.id}>
+                {model.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="min-w-0 space-y-1.5">
           <span className="text-[11px] uppercase tracking-[0.2em] text-muted-atelier">
             Project context
@@ -151,8 +216,7 @@ function AgentsContent() {
               </span>
               <p className="font-display text-xl text-pearl">Creator coach</p>
               <p className="text-sm text-muted-atelier">
-                Try “Write 5 hooks for this project” or “Rewrite my caption for
-                TikTok using today’s trends.”
+                Try “Write 5 hooks for this project” or attach an MP4, movie, or audio file.
               </p>
             </div>
           )}
@@ -177,22 +241,61 @@ function AgentsContent() {
           onSubmit={onSubmit}
           className="border-t border-atelier bg-canvas/40 p-3 sm:p-4"
         >
+          {attachment && (
+            <p className="mb-2 flex items-center gap-2 text-sm text-pearl">
+              <span className="truncate">{attachment.name}</span>
+              <button
+                type="button"
+                className="text-muted-atelier hover:text-pearl"
+                onClick={() => setAttachment(null)}
+                aria-label="Remove attachment"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </p>
+          )}
           {error && (
             <p className="mb-2 text-sm text-rose-300">{error}</p>
           )}
           <div className="flex gap-2">
+            <input
+              ref={fileRef}
+              type="file"
+              className="hidden"
+              accept={MEDIA_ACCEPT}
+              onChange={(e) => {
+                const next = e.target.files?.[0];
+                if (next && mediaKind(next.name, next.type) !== "other") {
+                  setAttachment(next);
+                }
+                e.target.value = "";
+              }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="shrink-0 self-end"
+              disabled={chatMutation.isPending || !configured || locked}
+              onClick={() => fileRef.current?.click()}
+              aria-label="Attach video, audio, or image"
+            >
+              <Paperclip className="h-4 w-4" />
+            </Button>
             <textarea
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               rows={2}
-              placeholder="Ask for hooks, captions, scripts…"
+              placeholder="Ask for hooks, captions, or notes on an MP4…"
               className="min-h-[52px] flex-1 resize-none rounded-xl border border-atelier bg-surface-raised px-3 py-2.5 text-sm text-pearl placeholder:text-muted-atelier focus:border-champagne focus:outline-none"
               disabled={chatMutation.isPending || !configured || locked}
             />
             <Button
               type="submit"
               disabled={
-                chatMutation.isPending || !message.trim() || !configured || locked
+                chatMutation.isPending ||
+                (!message.trim() && !attachment) ||
+                !configured ||
+                locked
               }
               className="shrink-0 self-end"
             >

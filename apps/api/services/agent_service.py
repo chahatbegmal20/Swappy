@@ -5,6 +5,8 @@ Each Swappy account has a soft daily chat cap so one user cannot drain the quota
 """
 from __future__ import annotations
 
+import base64
+import json
 import logging
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -16,15 +18,18 @@ from apps.api.core.config import settings
 from apps.api.models.database import (
     AgentThread,
     ContentScore,
+    ContentUpload,
     Project,
     User,
     utcnow,
 )
 from apps.api.services import subscription_service, trend_service
+from apps.api.services.media_types import media_kind, whisper_filename
 
 logger = logging.getLogger(__name__)
 
 GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_TRANSCRIBE_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
 MAX_THREAD_MESSAGES = 20
 MAX_TRENDS_IN_CONTEXT = 8
 
@@ -39,9 +44,42 @@ _MODEL_META: dict[str, dict[str, str]] = {
     },
     "qwen/qwen3.8-27b": {
         "label": "Qwen 3.8 27B",
-        "best_for": "Alternate voice for rewrites and angles",
+        "best_for": "Images and stills from video, on the free plan",
     },
 }
+
+_AGENT_TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "list_project_media",
+            "description": "List video, movie, audio, image, and document files saved on the selected project.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_project_score",
+            "description": "Read the latest in-house score and recommendations for the selected project.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "save_recommendation",
+            "description": "Save a short next-step note onto the selected project so it remains after this chat.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "note": {"type": "string", "description": "The recommendation to keep, under 2000 characters."}
+                },
+                "required": ["note"],
+            },
+        },
+    },
+]
 
 CREATOR_COACH_INSTRUCTION = """You are Swappy Studio's creative agent — a practical coach for
 short-form and social creators.
@@ -51,7 +89,8 @@ rewrites that fit the creator's project + live trend context.
 
 Rules:
 - Prefer concrete, usable copy over theory.
-- When tools are available, call them before inventing project or trend facts.
+- Call list_project_media, read_project_score, or save_recommendation before inventing project facts.
+- A video or movie arrives as a speech transcript plus one still, not as a full watch-through.
 - Keep replies concise unless the user asks for long-form.
 - Never ask the user for API keys.
 """
@@ -62,8 +101,11 @@ The creator already has an in-house score. Your job is a personalised recommenda
 on the project in context: what to change, why it should move, and the next post.
 
 Rules:
+- Call read_project_score and list_project_media before you invent metrics or file facts.
 - Use the project score, audience, and trend context. Do not invent metrics.
+- A video or movie arrives as a speech transcript plus one still, not as a full watch-through.
 - Lead with the recommendation, then one concrete rewrite or angle.
+- save_recommendation stores that next step on the project when the creator asks to keep it.
 - Keep it shorter than a full content series unless the user asks.
 - Never ask the user for API keys.
 """
@@ -212,7 +254,9 @@ async def build_project_context(user: User, project_id: Optional[str]) -> dict[s
         "moods": (project.moods or [])[:8],
         "language": project.language,
         "region": project.region,
+        "saved_note": (project.agent_notes or "")[:500],
         "latest_score": score_summary,
+        "media": await _media_rows(project.id),
     }
 
 
@@ -258,36 +302,118 @@ def _map_groq_response(status_code: int, body: str) -> HTTPException:
     )
 
 
-async def _run_groq_agent(
-    *,
-    api_key: str,
-    model: str,
-    user_message: str,
-    project_ctx: dict[str, Any],
-    trends_ctx: list[dict[str, Any]],
-    instruction: str,
-) -> str:
-    preamble_parts = [
-        "Context for this turn:",
-        f"- project: {project_ctx}",
-        f"- trends: {trends_ctx if trends_ctx else '(not included)'}",
-        "",
-        f"User request:\n{user_message}",
+async def _media_rows(project_id: str) -> list[dict[str, Any]]:
+    uploads = await ContentUpload.find(ContentUpload.project_id == project_id).limit(12).to_list()
+    return [
+        {
+            "filename": item.original_filename,
+            "kind": item.content_type,
+            "bytes": item.file_size_bytes,
+        }
+        for item in uploads
     ]
-    composed = "\n".join(preamble_parts)
-    payload = {
-        "model": model,
-        "temperature": 0.7,
-        "max_tokens": 1200,
-        "reasoning_effort": "low",
-        "messages": [
-            {"role": "system", "content": instruction},
-            {"role": "user", "content": composed},
-        ],
-    }
+
+
+async def _owned_project(user: User, project_id: Optional[str]) -> Project | None:
+    if not project_id:
+        return None
+    project = await Project.get(project_id)
+    if not project or project.user_id != user.id:
+        return None
+    return project
+
+
+async def _execute_tool(user: User, project_id: Optional[str], name: str, arguments: str) -> str:
     try:
-        async with httpx.AsyncClient(timeout=60) as client:
+        parsed = json.loads(arguments or "{}")
+    except json.JSONDecodeError:
+        parsed = {}
+    if not isinstance(parsed, dict):
+        parsed = {}
+
+    project = await _owned_project(user, project_id)
+    if project is None:
+        return "Select a project before using studio tools."
+
+    if name == "list_project_media":
+        return json.dumps(await _media_rows(project.id))
+    if name == "read_project_score":
+        return json.dumps(await build_project_context(user, project.id))
+    if name == "save_recommendation":
+        note = str(parsed.get("note") or "").strip()
+        if not note:
+            return "No note was provided."
+        project.agent_notes = note[:2000]
+        project.updated_at = utcnow()
+        await project.save()
+        return "Saved the recommendation on the project."
+    return f"Unknown tool {name}."
+
+
+def _reply_text(message: dict) -> str:
+    content = message.get("content")
+    text = ""
+    if isinstance(content, str):
+        text = content
+    elif isinstance(content, list):
+        text = "\n".join(
+            part.get("text", "")
+            for part in content
+            if isinstance(part, dict) and part.get("text")
+        )
+    if not text.strip():
+        reasoning = message.get("reasoning") or message.get("reasoning_content") or ""
+        if isinstance(reasoning, str):
+            text = reasoning
+    return text.strip()
+
+
+async def transcribe_media(api_key: str, data: bytes, filename: str, kind: str) -> str:
+    """Speech track of a video or audio file, via the free Whisper model."""
+    limit = int(settings.AGENT_MEDIA_MAX_BYTES or 25 * 1024 * 1024)
+    if len(data) > limit:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=(
+                "Free transcription covers video and audio up to 25 MB. "
+                "Send a still from the movie and its length for a longer file."
+            ),
+        )
+    try:
+        async with httpx.AsyncClient(timeout=120) as client:
             response = await client.post(
+                GROQ_TRANSCRIBE_URL,
+                headers={"Authorization": f"Bearer {api_key}"},
+                data={
+                    "model": settings.AGENT_TRANSCRIBE_MODEL,
+                    "response_format": "json",
+                    "temperature": "0",
+                },
+                files={
+                    "file": (
+                        whisper_filename(filename, kind),
+                        data,
+                        "application/octet-stream",
+                    )
+                },
+            )
+    except httpx.HTTPError as exc:
+        logger.exception("Groq transcription failed")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not transcribe this media file. Try again in a moment.",
+        ) from exc
+    if response.status_code >= 400:
+        raise _map_groq_response(response.status_code, response.text)
+    payload = response.json()
+    text = payload.get("text") if isinstance(payload, dict) else ""
+    return (text or "").strip()[:6000]
+
+
+async def _post_chat(api_key: str, payload: dict) -> httpx.Response:
+    try:
+        async with httpx.AsyncClient(timeout=90) as client:
+            return await client.post(
                 GROQ_CHAT_URL,
                 headers={
                     "Authorization": f"Bearer {api_key}",
@@ -302,34 +428,106 @@ async def _run_groq_agent(
             detail="Could not reach Groq. Try again in a moment.",
         ) from exc
 
-    if response.status_code >= 400:
-        raise _map_groq_response(response.status_code, response.text)
 
-    data = response.json()
-    choices = data.get("choices") or []
-    message = (choices[0] or {}).get("message") if choices else None
-    text = ""
-    if isinstance(message, dict):
-        content = message.get("content")
-        if isinstance(content, str):
-            text = content
-        elif isinstance(content, list):
-            text = "\n".join(
-                part.get("text", "")
-                for part in content
-                if isinstance(part, dict) and part.get("text")
-            )
-        if not text.strip():
-            reasoning = message.get("reasoning") or message.get("reasoning_content") or ""
-            if isinstance(reasoning, str):
-                text = reasoning
-    text = text.strip()
-    if not text:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Groq returned an empty reply. Try again.",
+async def _run_groq_agent(
+    *,
+    api_key: str,
+    model: str,
+    user: User,
+    project_id: Optional[str],
+    user_message: str,
+    project_ctx: dict[str, Any],
+    trends_ctx: list[dict[str, Any]],
+    instruction: str,
+    media_note: str = "",
+    image_bytes: bytes | None = None,
+    image_mime: str = "image/jpeg",
+) -> str:
+    preamble_parts = [
+        "Context for this turn:",
+        f"- project: {project_ctx}",
+        f"- trends: {trends_ctx if trends_ctx else '(not included)'}",
+    ]
+    if media_note:
+        preamble_parts.append(f"- media: {media_note}")
+    preamble_parts.extend(["", f"User request:\n{user_message}"])
+    composed = "\n".join(preamble_parts)
+    if image_bytes:
+        encoded = base64.b64encode(image_bytes).decode("ascii")
+        user_content: str | list[dict[str, Any]] = [
+            {"type": "text", "text": composed},
+            {
+                "type": "image_url",
+                "image_url": {"url": f"data:{image_mime};base64,{encoded}"},
+            },
+        ]
+    else:
+        user_content = composed
+
+    messages: list[dict[str, Any]] = [
+        {"role": "system", "content": instruction},
+        {"role": "user", "content": user_content},
+    ]
+    use_tools = True
+    for step in range(3):
+        payload: dict[str, Any] = {
+            "model": model,
+            "temperature": 0.7,
+            "max_tokens": 1200,
+            "reasoning_effort": "low",
+            "messages": messages,
+        }
+        allow_tools = use_tools and step < 2
+        if allow_tools:
+            payload["tools"] = _AGENT_TOOLS
+            payload["tool_choice"] = "auto"
+        response = await _post_chat(api_key, payload)
+        if response.status_code >= 400 and allow_tools:
+            logger.warning("Groq tool call rejected status=%s", response.status_code)
+            use_tools = False
+            continue
+        if response.status_code >= 400:
+            raise _map_groq_response(response.status_code, response.text)
+
+        data = response.json()
+        choices = data.get("choices") or []
+        message = (choices[0] or {}).get("message") if choices else None
+        if not isinstance(message, dict):
+            break
+        tool_calls = message.get("tool_calls") or []
+        if not tool_calls or not allow_tools:
+            text = _reply_text(message)
+            if text:
+                return text
+            break
+        messages.append(
+            {
+                "role": "assistant",
+                "content": message.get("content") or "",
+                "tool_calls": tool_calls,
+            }
         )
-    return text
+        for call in tool_calls:
+            if not isinstance(call, dict):
+                continue
+            fn = call.get("function") or {}
+            result = await _execute_tool(
+                user,
+                project_id,
+                str(fn.get("name") or ""),
+                str(fn.get("arguments") or "{}"),
+            )
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": call.get("id") or "",
+                    "content": result,
+                }
+            )
+    raise HTTPException(
+        status_code=status.HTTP_502_BAD_GATEWAY,
+        detail="Groq returned an empty reply. Try again.",
+    )
 
 
 def _message_dict(role: str, content: str, model: Optional[str] = None) -> dict:
@@ -341,6 +539,58 @@ def _message_dict(role: str, content: str, model: Optional[str] = None) -> dict:
     }
 
 
+async def prepare_media_turn(
+    api_key: str,
+    *,
+    filename: str,
+    mime: str,
+    file_bytes: bytes | None,
+    still_bytes: bytes | None,
+    duration_seconds: float | None,
+) -> tuple[str, bytes | None, str, str]:
+    """Return a media note, an optional still, its mime, and the model to force.
+
+    Video and audio under 25 MB are transcribed with free Whisper. A still is
+    sent to the free vision model. Longer movies keep the still and the length.
+    """
+    kind = media_kind(filename, mime)
+    notes: list[str] = [f"file {filename or 'upload'} ({kind})"]
+    if duration_seconds and duration_seconds > 0:
+        notes.append(f"length {round(duration_seconds, 1)} seconds")
+    image: bytes | None = None
+    image_mime = "image/jpeg"
+    forced = ""
+
+    if kind == "image" and file_bytes:
+        image = file_bytes
+        image_mime = mime if (mime or "").startswith("image/") else "image/jpeg"
+    elif still_bytes:
+        image = still_bytes
+
+    if kind in {"video", "audio"} and file_bytes:
+        try:
+            transcript = await transcribe_media(api_key, file_bytes, filename or "clip", kind)
+            notes.append(f"speech transcript: {transcript or '(no speech detected)'}")
+        except HTTPException as exc:
+            if exc.status_code == status.HTTP_413_REQUEST_ENTITY_TOO_LARGE:
+                notes.append(str(exc.detail))
+            else:
+                notes.append("Speech transcription was unavailable for this file.")
+                logger.warning("Transcription skipped: %s", exc.detail)
+    elif kind in {"video", "audio"}:
+        notes.append(
+            "The whole file was over 25 MB, so only a still and the length were sent."
+        )
+    elif kind == "document":
+        notes.append("Document name only. Paste the script if you want a line-by-line edit.")
+
+    if image:
+        vision = settings.AGENT_VISION_MODEL
+        if vision in set(settings.agent_free_model_ids()):
+            forced = vision
+    return "; ".join(notes), image, image_mime, forced
+
+
 async def chat(
     *,
     user: User,
@@ -349,8 +599,11 @@ async def chat(
     project_id: Optional[str] = None,
     include_trends: bool = True,
     thread_id: Optional[str] = None,
+    media_note: str = "",
+    image_bytes: bytes | None = None,
+    image_mime: str = "image/jpeg",
+    force_model: str = "",
 ) -> dict[str, Any]:
-    _ = model  # Accounts no longer pick a model. Groq stays on the studio default.
     api_key = settings.resolve_agent_api_key()
     if not api_key:
         raise HTTPException(
@@ -364,7 +617,9 @@ async def chat(
     access = subscription_service.require_groq_access(user, project_id=project_id)
     if access in subscription_service.GROQ_PLANS:
         await ensure_daily_quota(user, limit=_daily_limit_for(access))
-    chosen_model = resolve_model(None, None)
+    chosen_model = force_model or resolve_model(model, user.preferred_agent_model)
+    if force_model and force_model not in set(settings.agent_free_model_ids()):
+        chosen_model = resolve_model(model, user.preferred_agent_model)
     project_ctx = await build_project_context(user, project_id)
     trends_ctx = await build_trend_context(include_trends=include_trends)
     instruction = PLATINUM_INSTRUCTION if access == "platinum" else CREATOR_COACH_INSTRUCTION
@@ -372,10 +627,15 @@ async def chat(
     reply = await _run_groq_agent(
         api_key=api_key,
         model=chosen_model,
+        user=user,
+        project_id=project_id,
         user_message=message.strip(),
         project_ctx=project_ctx,
         trends_ctx=trends_ctx,
         instruction=instruction,
+        media_note=media_note,
+        image_bytes=image_bytes,
+        image_mime=image_mime,
     )
 
     if access == "trial":

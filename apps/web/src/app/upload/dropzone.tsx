@@ -3,12 +3,13 @@
 import { useCallback, useRef, useState } from "react";
 import { UploadCloud } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { MEDIA_ACCEPT, mediaKind } from "@/lib/media";
 
 interface DropzoneProps {
   onFilesAdded: (files: File[]) => void;
 }
 
-const ACCEPT = "video/*,audio/*,image/*";
+const ACCEPT = MEDIA_ACCEPT;
 
 export function Dropzone({ onFilesAdded }: DropzoneProps) {
   const [dragging, setDragging] = useState(false);
@@ -19,10 +20,7 @@ export function Dropzone({ onFilesAdded }: DropzoneProps) {
     (fileList: FileList | null) => {
       if (!fileList) return;
       const accepted = Array.from(fileList).filter(
-        (f) =>
-          f.type.startsWith("video/") ||
-          f.type.startsWith("audio/") ||
-          f.type.startsWith("image/"),
+        (f) => mediaKind(f.name, f.type) !== "other",
       );
       if (accepted.length) onFilesAdded(accepted);
     },
@@ -80,7 +78,7 @@ export function Dropzone({ onFilesAdded }: DropzoneProps) {
         {dragging ? "Drop files here" : "Drag & drop files here"}
       </p>
       <p className="text-xs text-muted-atelier">
-        or click to browse · Video, Audio, Image
+        or click to browse · MP4, movies, audio, and images
       </p>
 
       <input

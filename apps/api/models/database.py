@@ -90,6 +90,8 @@ class Project(Document):
     moods: Optional[list] = None
     language: Optional[str] = None
     region: Optional[str] = None
+    # Written by the agent tool save_recommendation. Idle chats do not set this.
+    agent_notes: Optional[str] = None
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 

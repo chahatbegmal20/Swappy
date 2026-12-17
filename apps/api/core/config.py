@@ -79,6 +79,12 @@ class Settings(BaseSettings):
         "qwen/qwen3.8-27b"
     )
     AGENT_DEFAULT_MODEL: str = "openai/gpt-oss-20b"
+    # Free Groq vision model. Used when a turn includes an image or a video still.
+    AGENT_VISION_MODEL: str = "qwen/qwen3.8-27b"
+    # Free Groq speech model. Reads the speech track of audio and mp4/mov/webm.
+    AGENT_TRANSCRIBE_MODEL: str = "whisper-large-v3-turbo"
+    # Groq free-tier Whisper limit. Larger movies send a still and the length only.
+    AGENT_MEDIA_MAX_BYTES: int = 25 * 1024 * 1024
     # Soft cap so one account cannot drain the shared free quota.
     AGENT_DAILY_CHAT_LIMIT: int = 40
 

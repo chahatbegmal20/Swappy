@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import { api } from "@/lib/api";
+import { mediaKind, mimeForKind } from "@/lib/media";
 import { useUploadStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -132,13 +133,16 @@ function UploadContent() {
   };
 
   const handleFilesAdded = (newFiles: File[]) => {
-    const uploadFiles = newFiles.map((f) => ({
-      id: crypto.randomUUID(),
-      file: f,
-      name: f.name,
-      size: f.size,
-      type: f.type,
-    }));
+    const uploadFiles = newFiles.map((f) => {
+      const kind = mediaKind(f.name, f.type);
+      return {
+        id: crypto.randomUUID(),
+        file: f,
+        name: f.name,
+        size: f.size,
+        type: mimeForKind(kind, f.type),
+      };
+    });
     addFiles(uploadFiles);
   };
 
@@ -167,9 +171,10 @@ function UploadContent() {
           // Mock storage or CORS — file metadata is still tracked
         }
 
-        const contentType = f.type.startsWith("video") ? "video"
-          : f.type.startsWith("audio") ? "audio"
-          : f.type.startsWith("image") ? "thumbnail"
+        const kind = mediaKind(f.name, f.type);
+        const contentType = kind === "video" ? "video"
+          : kind === "audio" ? "audio"
+          : kind === "image" ? "thumbnail"
           : "text";
         await api.completeUpload({
           upload_id,
