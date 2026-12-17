@@ -41,6 +41,8 @@ class User(Document):
     preferred_agent_model: str = "openai/gpt-oss-20b"
     agent_chats_day: Optional[str] = None  # YYYY-MM-DD UTC
     agent_chats_today: int = 0
+    # The Agents thread to reopen after the creator leaves the page.
+    agent_thread_id: Optional[str] = None
     # Last real sign-in or activity ping. Idle API calls do not move this.
     last_active_at: Optional[datetime] = None
     created_at: datetime = Field(default_factory=utcnow)
@@ -207,8 +209,10 @@ class AgentThread(Document):
     id: str = Field(default_factory=new_uuid)
     user_id: str
     project_id: Optional[str] = None
-    # [{role, content, model?, created_at}]
+    # [{role, content, model?, created_at, filename?, file_id?}]
     messages: list[dict] = Field(default_factory=list)
+    # Original files sent in this chat, so they can be downloaded later.
+    files: list[dict] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 

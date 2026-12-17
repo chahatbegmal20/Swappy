@@ -107,14 +107,7 @@ def require_groq_access(user: User, *, project_id: str | None) -> str:
                 "Choose an Individual or Business plan on Subscriptions to continue."
             )
         raise HTTPException(status_code=status.HTTP_402_PAYMENT_REQUIRED, detail=detail)
-    if access == "platinum" and not project_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                "Platinum recommendations run on a project. Select a project, "
-                "or choose Radiant to create without one."
-            ),
-        )
+    _ = project_id
     return access
 
 

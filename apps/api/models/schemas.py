@@ -297,6 +297,8 @@ class AgentChatMessage(BaseModel):
     content: str
     model: Optional[str] = None
     created_at: Optional[datetime] = None
+    filename: Optional[str] = None
+    file_id: Optional[str] = None
 
 
 class AgentChatRequest(BaseModel):
@@ -313,3 +315,10 @@ class AgentChatResponse(BaseModel):
     reply: str
     messages: list[AgentChatMessage] = []
     chats_remaining_today: Optional[int] = None
+    project_id: Optional[str] = None
+
+
+class AgentThreadResponse(BaseModel):
+    thread_id: Optional[str] = None
+    project_id: Optional[str] = None
+    messages: list[AgentChatMessage] = []

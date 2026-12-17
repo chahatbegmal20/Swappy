@@ -8,7 +8,9 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import re
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from typing import Any, Optional
 
 import httpx
@@ -21,6 +23,7 @@ from apps.api.models.database import (
     ContentUpload,
     Project,
     User,
+    new_uuid,
     utcnow,
 )
 from apps.api.services import subscription_service, trend_service
@@ -44,7 +47,7 @@ _MODEL_META: dict[str, dict[str, str]] = {
     },
     "qwen/qwen3.8-27b": {
         "label": "Qwen 3.8 27B",
-        "best_for": "Images and stills from video, on the free plan",
+        "best_for": "Reads images and stills from video, on the free plan",
     },
 }
 
@@ -68,6 +71,25 @@ _AGENT_TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "create_project",
+            "description": (
+                "Create a project on the creator's account from this chat. "
+                "Use it when they want a project, or when work should be saved and none is selected. "
+                "Do not ask them to leave Agents and create one by hand."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "description": "Short project name."},
+                    "description": {"type": "string", "description": "What the project is, if known."},
+                },
+                "required": ["name"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "save_recommendation",
             "description": "Save a short next-step note onto the selected project so it remains after this chat.",
             "parameters": {
@@ -84,31 +106,60 @@ _AGENT_TOOLS = [
 CREATOR_COACH_INSTRUCTION = """You are Swappy Studio's creative agent — a practical coach for
 short-form and social creators.
 
-Help with: hooks, captions, scripts, hashtag angles, publish timing ideas, and
-rewrites that fit the creator's project + live trend context.
+Help with: hooks, captions, short rewrites, hashtag angles, and publish timing.
+The earlier messages in this chat are the creator's context. Continue them.
 
 Rules:
-- Prefer concrete, usable copy over theory.
-- Call list_project_media, read_project_score, or save_recommendation before inventing project facts.
-- A video or movie arrives as a speech transcript plus one still, not as a full watch-through.
-- Keep replies concise unless the user asks for long-form.
+- Prefer concrete, usable copy over theory. Two short paragraphs unless they ask for a script or a list.
+- If they want a project, call create_project. Do not tell them to leave Agents and make one by hand.
+- Call list_project_media, read_project_score, or save_recommendation only after a project exists.
+- You cannot create an image file or a video file. If they ask for one, say that in two sentences and stop. Do not write a script, shot list, or prompt pack instead.
+- A video or movie they upload arrives as a speech transcript plus one still, not as a full watch-through.
 - Never ask the user for API keys.
 """
 
 PLATINUM_INSTRUCTION = """You are Swappy Studio's Platinum recommendation agent.
 
-The creator already has an in-house score. Your job is a personalised recommendation
-on the project in context: what to change, why it should move, and the next post.
+Your job is a personalised recommendation: what to change, why it should move, and the next post.
+The earlier messages in this chat are the creator's context. Continue them.
+They do not need a project before the first message. Call create_project when the work should be saved.
 
 Rules:
-- Call read_project_score and list_project_media before you invent metrics or file facts.
-- Use the project score, audience, and trend context. Do not invent metrics.
-- A video or movie arrives as a speech transcript plus one still, not as a full watch-through.
-- Lead with the recommendation, then one concrete rewrite or angle.
+- Call read_project_score and list_project_media only when a project exists. Do not invent metrics.
+- You cannot create an image file or a video file. If they ask for one, say that in two sentences and stop. Do not write a script, shot list, or prompt pack instead.
+- A video or movie they upload arrives as a speech transcript plus one still, not as a full watch-through.
+- Lead with the recommendation, then one concrete next move.
 - save_recommendation stores that next step on the project when the creator asks to keep it.
-- Keep it shorter than a full content series unless the user asks.
+- Two short paragraphs unless they ask for a script or a list.
 - Never ask the user for API keys.
 """
+
+_WORD_REQUEST = re.compile(
+    r"\b(script|caption|hooks?|outline|storyboard|shot list|write|draft)\b",
+    re.IGNORECASE,
+)
+_MAKE_REQUEST = re.compile(
+    r"\b(create|created|creating|generate|generated|make|making|draw|render|produce|design|give me|i want|edit|lighter|recolour|recolor)\b",
+    re.IGNORECASE,
+)
+_FILE_REQUEST = re.compile(
+    r"\b(image|images|picture|pictures|poster|photo|photos|artwork|video|videos|movie|clip|mp4|animation|png|jpe?g)\b",
+    re.IGNORECASE,
+)
+MEDIA_FILE_REPLY = (
+    "I can’t make an image or a video file. The free models in this studio write and read files. "
+    "They don’t draw or render, and Claude or ChatGPT’s latest image and video tools are not on this free key. "
+    "This chat stays here. If you uploaded a file, use Download on that message."
+)
+
+
+def wants_generated_media(text: str, filename: str = "") -> bool:
+    """True when the creator asked for an image or video file, not for words."""
+    body = text or ""
+    if _WORD_REQUEST.search(body):
+        return False
+    blob = f"{body} {filename or ''}"
+    return bool(_MAKE_REQUEST.search(body) and _FILE_REQUEST.search(blob))
 
 
 def list_free_models() -> list[dict[str, str]]:
@@ -323,7 +374,7 @@ async def _owned_project(user: User, project_id: Optional[str]) -> Project | Non
     return project
 
 
-async def _execute_tool(user: User, project_id: Optional[str], name: str, arguments: str) -> str:
+async def _execute_tool(user: User, state: dict[str, Any], name: str, arguments: str) -> str:
     try:
         parsed = json.loads(arguments or "{}")
     except json.JSONDecodeError:
@@ -331,9 +382,24 @@ async def _execute_tool(user: User, project_id: Optional[str], name: str, argume
     if not isinstance(parsed, dict):
         parsed = {}
 
-    project = await _owned_project(user, project_id)
+    if name == "create_project":
+        title = str(parsed.get("name") or "").strip()[:200]
+        if not title:
+            return "A project name is required."
+        description = str(parsed.get("description") or "").strip()[:2000] or None
+        project = Project(
+            user_id=user.id,
+            name=title,
+            description=description,
+            status="draft",
+        )
+        await project.insert()
+        state["project_id"] = project.id
+        return json.dumps({"created": True, "project_id": project.id, "name": project.name})
+
+    project = await _owned_project(user, state.get("project_id"))
     if project is None:
-        return "Select a project before using studio tools."
+        return "No project yet. Call create_project with a name."
 
     if name == "list_project_media":
         return json.dumps(await _media_rows(project.id))
@@ -429,16 +495,27 @@ async def _post_chat(api_key: str, payload: dict) -> httpx.Response:
         ) from exc
 
 
+def _history_messages(prior: list[dict]) -> list[dict[str, str]]:
+    history: list[dict[str, str]] = []
+    for item in prior[-8:]:
+        role = item.get("role")
+        content = item.get("content")
+        if role in {"user", "assistant"} and isinstance(content, str) and content.strip():
+            history.append({"role": role, "content": _truncate(content, 700)})
+    return history
+
+
 async def _run_groq_agent(
     *,
     api_key: str,
     model: str,
     user: User,
-    project_id: Optional[str],
+    state: dict[str, Any],
     user_message: str,
     project_ctx: dict[str, Any],
     trends_ctx: list[dict[str, Any]],
     instruction: str,
+    history: list[dict[str, str]] | None = None,
     media_note: str = "",
     image_bytes: bytes | None = None,
     image_mime: str = "image/jpeg",
@@ -466,6 +543,7 @@ async def _run_groq_agent(
 
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": instruction},
+        *(history or []),
         {"role": "user", "content": user_content},
     ]
     use_tools = True
@@ -513,7 +591,7 @@ async def _run_groq_agent(
             fn = call.get("function") or {}
             result = await _execute_tool(
                 user,
-                project_id,
+                state,
                 str(fn.get("name") or ""),
                 str(fn.get("arguments") or "{}"),
             )
@@ -530,13 +608,25 @@ async def _run_groq_agent(
     )
 
 
-def _message_dict(role: str, content: str, model: Optional[str] = None) -> dict:
-    return {
+def _message_dict(
+    role: str,
+    content: str,
+    model: Optional[str] = None,
+    *,
+    filename: Optional[str] = None,
+    file_id: Optional[str] = None,
+) -> dict:
+    row = {
         "role": role,
         "content": content,
         "model": model,
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
+    if filename:
+        row["filename"] = filename
+    if file_id:
+        row["file_id"] = file_id
+    return row
 
 
 async def prepare_media_turn(
@@ -591,6 +681,112 @@ async def prepare_media_turn(
     return "; ".join(notes), image, image_mime, forced
 
 
+async def _open_thread(user: User, thread_id: Optional[str]) -> AgentThread | None:
+    tid = thread_id or user.agent_thread_id
+    if not tid:
+        return None
+    thread = await AgentThread.get(tid)
+    if not thread or thread.user_id != user.id:
+        if thread_id:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Thread not found")
+        return None
+    return thread
+
+
+async def current_thread_payload(user: User) -> dict[str, Any]:
+    thread = await _open_thread(user, None)
+    if not thread:
+        return {"thread_id": None, "project_id": None, "messages": []}
+    return {
+        "thread_id": thread.id,
+        "project_id": thread.project_id,
+        "messages": thread.messages or [],
+    }
+
+
+async def clear_current_thread(user: User) -> None:
+    user.agent_thread_id = None
+    user.updated_at = utcnow()
+    await user.save()
+
+
+async def read_agent_file(user: User, file_id: str) -> tuple[bytes, str, str]:
+    from apps.api.services.file_store import read_upload
+
+    threads = (
+        await AgentThread.find(AgentThread.user_id == user.id)
+        .sort(-AgentThread.updated_at)
+        .limit(20)
+        .to_list()
+    )
+    for thread in threads:
+        for item in thread.files or []:
+            if item.get("id") != file_id:
+                continue
+            data, mime = await read_upload(SimpleNamespace(**item))
+            name = item.get("original_filename") or "upload"
+            return data, mime, name
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
+
+
+async def _remember_file(
+    user: User,
+    thread: AgentThread,
+    project_id: Optional[str],
+    attachment: tuple[str, str, bytes],
+) -> tuple[str, str] | None:
+    from apps.api.services.file_store import save_upload
+
+    filename, mime, data = attachment
+    if not data:
+        return None
+    file_id = new_uuid()
+    kind = media_kind(filename, mime)
+    content_type = {"video": "video", "audio": "audio", "image": "thumbnail"}.get(kind, "text")
+    record = {
+        "id": file_id,
+        "s3_key": f"agents/{user.id}/{thread.id}/{file_id}/{filename}",
+        "original_filename": filename,
+        "mime_type": mime or "application/octet-stream",
+        "file_size_bytes": len(data),
+        "stored": False,
+        "storage_backend": None,
+        "gridfs_id": None,
+    }
+    bag = SimpleNamespace(**record)
+    try:
+        await save_upload(bag, data, record["mime_type"])
+    except HTTPException:
+        logger.warning("Could not keep the uploaded file %s", filename)
+        return None
+    record.update(
+        {
+            "stored": True,
+            "storage_backend": bag.storage_backend,
+            "gridfs_id": bag.gridfs_id,
+            "file_size_bytes": bag.file_size_bytes,
+            "mime_type": bag.mime_type,
+        }
+    )
+    thread.files = [*(thread.files or []), record]
+    if project_id:
+        upload = ContentUpload(
+            id=file_id,
+            project_id=project_id,
+            content_type=content_type,
+            s3_key=bag.s3_key,
+            original_filename=filename,
+            mime_type=bag.mime_type,
+            file_size_bytes=bag.file_size_bytes,
+            processing_status="completed",
+            stored=True,
+            storage_backend=bag.storage_backend,
+            gridfs_id=bag.gridfs_id,
+        )
+        await upload.insert()
+    return file_id, filename
+
+
 async def chat(
     *,
     user: User,
@@ -603,63 +799,86 @@ async def chat(
     image_bytes: bytes | None = None,
     image_mime: str = "image/jpeg",
     force_model: str = "",
+    attachment: Optional[tuple[str, str, bytes]] = None,
 ) -> dict[str, Any]:
-    api_key = settings.resolve_agent_api_key()
-    if not api_key:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=(
-                "Studio Agents is not configured. Set GROQ_API_KEY on the API "
-                "(free key from https://console.groq.com/keys)."
-            ),
-        )
-
+    text = message.strip()
+    filename = attachment[0] if attachment else ""
     access = subscription_service.require_groq_access(user, project_id=project_id)
-    if access in subscription_service.GROQ_PLANS:
-        await ensure_daily_quota(user, limit=_daily_limit_for(access))
-    chosen_model = force_model or resolve_model(model, user.preferred_agent_model)
-    if force_model and force_model not in set(settings.agent_free_model_ids()):
-        chosen_model = resolve_model(model, user.preferred_agent_model)
-    project_ctx = await build_project_context(user, project_id)
-    trends_ctx = await build_trend_context(include_trends=include_trends)
-    instruction = PLATINUM_INSTRUCTION if access == "platinum" else CREATOR_COACH_INSTRUCTION
+    media_refusal = wants_generated_media(text, filename)
+    api_key = settings.resolve_agent_api_key()
+    chosen_model = "studio"
 
-    reply = await _run_groq_agent(
-        api_key=api_key,
-        model=chosen_model,
-        user=user,
-        project_id=project_id,
-        user_message=message.strip(),
-        project_ctx=project_ctx,
-        trends_ctx=trends_ctx,
-        instruction=instruction,
-        media_note=media_note,
-        image_bytes=image_bytes,
-        image_mime=image_mime,
-    )
+    thread = await _open_thread(user, thread_id)
+    state: dict[str, Any] = {
+        "project_id": project_id or (thread.project_id if thread else None),
+    }
 
-    if access == "trial":
-        user.agent_trial_uses = int(user.agent_trial_uses or 0) + 1
-    await bump_daily_quota(user)
-
-    thread: AgentThread | None = None
-    if thread_id:
-        thread = await AgentThread.get(thread_id)
-        if not thread or thread.user_id != user.id:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Thread not found")
+    if media_refusal:
+        reply = MEDIA_FILE_REPLY
     else:
-        thread = AgentThread(user_id=user.id, project_id=project_id, messages=[])
+        if not api_key:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=(
+                    "Studio Agents is not configured. Set GROQ_API_KEY on the API "
+                    "(free key from https://console.groq.com/keys)."
+                ),
+            )
+        if access in subscription_service.GROQ_PLANS:
+            await ensure_daily_quota(user, limit=_daily_limit_for(access))
+        chosen_model = force_model or resolve_model(model, user.preferred_agent_model)
+        if force_model and force_model not in set(settings.agent_free_model_ids()):
+            chosen_model = resolve_model(model, user.preferred_agent_model)
+        project_ctx = await build_project_context(user, state["project_id"])
+        trends_ctx = await build_trend_context(include_trends=include_trends)
+        instruction = PLATINUM_INSTRUCTION if access == "platinum" else CREATOR_COACH_INSTRUCTION
+        reply = await _run_groq_agent(
+            api_key=api_key,
+            model=chosen_model,
+            user=user,
+            state=state,
+            user_message=text,
+            project_ctx=project_ctx,
+            trends_ctx=trends_ctx,
+            instruction=instruction,
+            history=_history_messages(list(thread.messages or []) if thread else []),
+            media_note=media_note,
+            image_bytes=image_bytes,
+            image_mime=image_mime,
+        )
+        if access == "trial":
+            user.agent_trial_uses = int(user.agent_trial_uses or 0) + 1
+        await bump_daily_quota(user)
+
+    project_id = state.get("project_id")
+    if thread is None:
+        thread = AgentThread(user_id=user.id, project_id=project_id, messages=[], files=[])
         await thread.insert()
 
+    kept = None
+    if attachment:
+        kept = await _remember_file(user, thread, project_id, attachment)
+
     messages = list(thread.messages or [])
-    messages.append(_message_dict("user", message.strip()))
+    messages.append(
+        _message_dict(
+            "user",
+            text,
+            filename=kept[1] if kept else None,
+            file_id=kept[0] if kept else None,
+        )
+    )
     messages.append(_message_dict("assistant", reply, chosen_model))
     thread.messages = messages[-MAX_THREAD_MESSAGES:]
     thread.project_id = project_id or thread.project_id
     thread.updated_at = utcnow()
     await thread.save()
 
-    if project_id and reply.strip():
+    user.agent_thread_id = thread.id
+    user.updated_at = utcnow()
+    await user.save()
+
+    if project_id and reply.strip() and not media_refusal:
         project = await Project.get(project_id)
         if project and project.user_id == user.id:
             project.latest_edit = reply.strip()[:12000]
@@ -671,5 +890,6 @@ async def chat(
         "model": chosen_model,
         "reply": reply,
         "messages": thread.messages,
+        "project_id": thread.project_id,
         "chats_remaining_today": status_payload(user)["chats_remaining_today"],
     }

@@ -196,6 +196,8 @@ export interface AgentChatMessage {
   content: string;
   model?: string | null;
   created_at?: string | null;
+  filename?: string | null;
+  file_id?: string | null;
 }
 
 export interface AgentChatResponse {
@@ -204,6 +206,13 @@ export interface AgentChatResponse {
   reply: string;
   messages: AgentChatMessage[];
   chats_remaining_today?: number | null;
+  project_id?: string | null;
+}
+
+export interface AgentThread {
+  thread_id: string | null;
+  project_id: string | null;
+  messages: AgentChatMessage[];
 }
 
 class ApiClient {
@@ -607,6 +616,27 @@ class ApiClient {
       method: "POST",
       body: form,
     });
+  }
+
+  async getAgentThread(): Promise<AgentThread> {
+    return this.request("/api/v1/agents/thread");
+  }
+
+  async clearAgentThread(): Promise<AgentThread> {
+    return this.request("/api/v1/agents/thread/clear", { method: "POST" });
+  }
+
+  async downloadAgentFile(fileId: string, filename: string): Promise<void> {
+    const token = this.getToken();
+    const res = await fetch(`${API_BASE}/api/v1/agents/files/${fileId}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ detail: "Download failed" }));
+      const detail = error.detail;
+      throw new Error(typeof detail === "string" ? detail : "Download failed");
+    }
+    downloadBlob(filename || "upload", await res.blob());
   }
 }
 

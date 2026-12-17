@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Loader2, Paperclip, Send, Sparkles, X } from "lucide-react";
 
-import { api, downloadTextFile, type AgentChatMessage } from "@/lib/api";
+import { api, downloadTextFile, type AgentChatMessage, type AgentThread } from "@/lib/api";
 import {
   MEDIA_ACCEPT,
   WHISPER_MAX_BYTES,
@@ -16,6 +16,8 @@ import { AuthGuard } from "@/components/auth-guard";
 import { StudioShell } from "@/components/studio/studio-shell";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+
+const EMPTY_MESSAGES: AgentChatMessage[] = [];
 
 export default function AgentsPage() {
   return (
@@ -28,11 +30,13 @@ export default function AgentsPage() {
 function AgentsContent() {
   const queryClient = useQueryClient();
   const bottomRef = useRef<HTMLDivElement | null>(null);
-  const [message, setMessage] = useState("");
-  const [projectId, setProjectId] = useState("");
+  const [message, setMessage] = useState(() =>
+    typeof window === "undefined" ? "" : sessionStorage.getItem("swappy_agent_draft") || "",
+  );
+  const [projectTouched, setProjectTouched] = useState(false);
+  const [projectChoice, setProjectChoice] = useState("");
   const [includeTrends, setIncludeTrends] = useState(true);
-  const [threadId, setThreadId] = useState<string | undefined>();
-  const [messages, setMessages] = useState<AgentChatMessage[]>([]);
+  const [live, setLive] = useState<AgentThread | null>(null);
   const [error, setError] = useState("");
   const [modelOverride, setModelOverride] = useState<string | null>(null);
   const [attachment, setAttachment] = useState<File | null>(null);
@@ -54,6 +58,16 @@ function AgentsContent() {
     queryKey: ["projects"],
     queryFn: () => api.getProjects(),
   });
+
+  const threadQuery = useQuery({
+    queryKey: ["agent-thread"],
+    queryFn: () => api.getAgentThread(),
+  });
+
+  const saved = live ?? threadQuery.data;
+  const messages = saved?.messages ?? EMPTY_MESSAGES;
+  const threadId = saved?.thread_id || undefined;
+  const projectId = projectTouched ? projectChoice : saved?.project_id || "";
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -93,12 +107,23 @@ function AgentsContent() {
       return api.agentChatMedia(form);
     },
     onSuccess: (data) => {
-      setThreadId(data.thread_id);
-      setMessages(data.messages || []);
+      const next: AgentThread = {
+        thread_id: data.thread_id,
+        project_id: data.project_id || null,
+        messages: data.messages || [],
+      };
+      setLive(next);
+      if (data.project_id) {
+        setProjectTouched(true);
+        setProjectChoice(data.project_id);
+      }
       setMessage("");
+      sessionStorage.removeItem("swappy_agent_draft");
       setAttachment(null);
       setError("");
+      queryClient.setQueryData(["agent-thread"], next);
       queryClient.invalidateQueries({ queryKey: ["agent-status"] });
+      if (data.project_id) queryClient.invalidateQueries({ queryKey: ["projects"] });
     },
     onError: (err) => {
       setError(err instanceof Error ? err.message : "Agent request failed");
@@ -128,12 +153,31 @@ function AgentsContent() {
       title="Agents"
       subtitle="2 free AI recommendations and edits, then a weekly plan."
       actions={
-        <Link
-          href="/subscriptions"
-          className="rounded-xl border border-atelier px-3 py-1.5 text-xs text-muted-atelier hover:border-champagne/40 hover:text-pearl"
-        >
-          {usageLabel}
-        </Link>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="rounded-xl border border-atelier px-3 py-1.5 text-xs text-muted-atelier hover:border-champagne/40 hover:text-pearl"
+            onClick={() => {
+              const empty: AgentThread = { thread_id: null, project_id: null, messages: [] };
+              setLive(empty);
+              setProjectTouched(true);
+              setProjectChoice("");
+              setMessage("");
+              setAttachment(null);
+              sessionStorage.removeItem("swappy_agent_draft");
+              queryClient.setQueryData(["agent-thread"], empty);
+              void api.clearAgentThread().catch(() => undefined);
+            }}
+          >
+            New chat
+          </button>
+          <Link
+            href="/subscriptions"
+            className="rounded-xl border border-atelier px-3 py-1.5 text-xs text-muted-atelier hover:border-champagne/40 hover:text-pearl"
+          >
+            {usageLabel}
+          </Link>
+        </div>
       }
     >
       {!configured && (
@@ -181,10 +225,13 @@ function AgentsContent() {
           </span>
           <select
             value={projectId}
-            onChange={(e) => setProjectId(e.target.value)}
+            onChange={(e) => {
+              setProjectTouched(true);
+              setProjectChoice(e.target.value);
+            }}
             className="h-11 w-full rounded-xl border border-atelier bg-surface-raised px-3 text-sm text-pearl focus:border-champagne focus:outline-none"
           >
-            <option value="">None</option>
+            <option value="">No project yet</option>
             {(projectsQuery.data || []).map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -213,7 +260,8 @@ function AgentsContent() {
               </span>
               <p className="font-display text-xl text-pearl">Creator coach</p>
               <p className="text-sm text-muted-atelier">
-                Try “Write 5 hooks for this project” or attach an MP4, movie, or audio file.
+                Start here without a project. Ask Agents to create one when you want the work saved.
+                This chat stays when you leave the page.
               </p>
             </div>
           )}
@@ -229,10 +277,24 @@ function AgentsContent() {
               )}
             >
               {m.content}
+              {m.role === "user" && m.file_id && m.filename && (
+                <button
+                  type="button"
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-atelier px-2.5 py-1 text-xs text-pearl hover:border-champagne/40"
+                  onClick={() => {
+                    void api.downloadAgentFile(m.file_id || "", m.filename || "upload").catch((err: unknown) =>
+                      setError(err instanceof Error ? err.message : "Download failed"),
+                    );
+                  }}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Download upload
+                </button>
+              )}
               {m.role === "assistant" && m.content && (
                 <button
                   type="button"
-                  className="mt-3 inline-flex items-center gap-1.5 text-xs text-champagne hover:underline"
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-champagne/40 px-2.5 py-1 text-xs text-champagne hover:bg-champagne/10"
                   onClick={() => {
                     const name =
                       (projectsQuery.data || []).find((p) => p.id === projectId)?.name ||
@@ -253,6 +315,10 @@ function AgentsContent() {
           onSubmit={onSubmit}
           className="border-t border-atelier bg-canvas/40 p-3 sm:p-4"
         >
+          <p className="mb-2 text-xs text-muted-atelier">
+            Ask Agents to create the project. A file you upload stays on its message with Download.
+            Image and video files are not produced on the free key.
+          </p>
           {attachment && (
             <p className="mb-2 flex items-center gap-2 text-sm text-pearl">
               <span className="truncate">{attachment.name}</span>
@@ -295,9 +361,12 @@ function AgentsContent() {
             </Button>
             <textarea
               value={message}
-              onChange={(e) => setMessage(e.target.value)}
+              onChange={(e) => {
+                setMessage(e.target.value);
+                sessionStorage.setItem("swappy_agent_draft", e.target.value);
+              }}
               rows={2}
-              placeholder="Ask for hooks, captions, or notes on an MP4…"
+              placeholder="Ask for a recommendation, or ask Agents to create a project…"
               className="min-h-[52px] flex-1 resize-none rounded-xl border border-atelier bg-surface-raised px-3 py-2.5 text-sm text-pearl placeholder:text-muted-atelier focus:border-champagne focus:outline-none"
               disabled={chatMutation.isPending || !configured || locked}
             />

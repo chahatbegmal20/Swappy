@@ -2,6 +2,7 @@
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi.responses import Response
 
 from apps.api.core.config import settings
 from apps.api.core.security import get_current_user
@@ -12,7 +13,9 @@ from apps.api.models.schemas import (
     AgentModelInfo,
     AgentSettingsUpdate,
     AgentStatusResponse,
+    AgentThreadResponse,
 )
+from apps.api.services.file_store import content_disposition
 from apps.api.services import agent_service
 
 router = APIRouter(prefix="/agents", tags=["agents"])
@@ -40,6 +43,30 @@ async def update_agent_settings(
         current_user.updated_at = utcnow()
         await current_user.save()
     return AgentStatusResponse(**agent_service.status_payload(current_user))
+
+
+@router.get("/thread", response_model=AgentThreadResponse)
+async def current_thread(current_user: User = Depends(get_current_user)):
+    return AgentThreadResponse(**await agent_service.current_thread_payload(current_user))
+
+
+@router.post("/thread/clear", response_model=AgentThreadResponse)
+async def clear_thread(current_user: User = Depends(get_current_user)):
+    await agent_service.clear_current_thread(current_user)
+    return AgentThreadResponse(thread_id=None, project_id=None, messages=[])
+
+
+@router.get("/files/{file_id}")
+async def download_agent_file(
+    file_id: str,
+    current_user: User = Depends(get_current_user),
+):
+    data, mime, filename = await agent_service.read_agent_file(current_user, file_id)
+    return Response(
+        content=data,
+        media_type=mime,
+        headers={"Content-Disposition": content_disposition(filename)},
+    )
 
 
 @router.post("/chat", response_model=AgentChatResponse)
@@ -106,6 +133,9 @@ async def agent_chat_media(
     )
     if file is not None and file_bytes is None:
         note = f"{note}; file was over 25 MB and was not sent to the model"
+    attachment = None
+    if file_bytes:
+        attachment = (spoken_name, mime or (file.content_type if file else "") or "", file_bytes)
     result = await agent_service.chat(
         user=current_user,
         message=(message or "").strip() or "Look at this media and tell me the next change.",
@@ -117,5 +147,6 @@ async def agent_chat_media(
         image_bytes=image,
         image_mime=image_mime,
         force_model=forced,
+        attachment=attachment,
     )
     return AgentChatResponse(**result)
