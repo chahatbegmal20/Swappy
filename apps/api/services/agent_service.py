@@ -246,6 +246,11 @@ def _map_groq_response(status_code: int, body: str) -> HTTPException:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Studio Agents cannot reach Groq. Check GROQ_API_KEY on the API host.",
         )
+    if status_code == 404 or "model_not_found" in text or "model_decommissioned" in text:
+        return HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="The studio model is not available on Groq right now. Try again shortly.",
+        )
     logger.error("Groq chat failed status=%s body=%s", status_code, body[:400])
     return HTTPException(
         status_code=status.HTTP_502_BAD_GATEWAY,
@@ -314,6 +319,10 @@ async def _run_groq_agent(
                 for part in content
                 if isinstance(part, dict) and part.get("text")
             )
+        if not text.strip():
+            reasoning = message.get("reasoning") or message.get("reasoning_content") or ""
+            if isinstance(reasoning, str):
+                text = reasoning
     text = text.strip()
     if not text:
         raise HTTPException(

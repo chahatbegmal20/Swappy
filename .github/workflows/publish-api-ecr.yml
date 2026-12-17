@@ -1,5 +1,6 @@
 # Build the API image in GitHub (no local Docker needed) and push to ECR.
-# After this succeeds, paste the printed Image URI into ECS Express Mode.
+# After the image is in ECR, roll the existing ECS service onto it.
+# This does not create a new service and does not raise the task count.
 name: Publish API image (ECR)
 
 on:
@@ -11,6 +12,7 @@ on:
       - "services/**"
       - "requirements-api.txt"
       - "infra/docker/Dockerfile.api"
+      - "infra/scripts/roll_existing_api.py"
       - ".github/workflows/publish-api-ecr.yml"
 
 env:
@@ -52,12 +54,18 @@ jobs:
           docker build -f infra/docker/Dockerfile.api -t "$IMAGE_URI:$IMAGE_TAG" -t "$IMAGE_URI:latest" .
           docker push "$IMAGE_URI:$IMAGE_TAG"
           docker push "$IMAGE_URI:latest"
-          echo "image_uri=$IMAGE_URI:latest" >> "$GITHUB_OUTPUT"
+          echo "image_uri=$IMAGE_URI:$IMAGE_TAG" >> "$GITHUB_OUTPUT"
           echo ""
           echo "========================================"
           echo "Paste this into ECS Express → Image URI:"
           echo "$IMAGE_URI:latest"
           echo "========================================"
+
+      - name: Roll the existing API service
+        env:
+          IMAGE_URI: ${{ steps.build.outputs.image_uri }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: python3 infra/scripts/roll_existing_api.py
 
       - name: Summary
         run: |
@@ -67,4 +75,4 @@ jobs:
           echo "${{ steps.build.outputs.image_uri }}" >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "ECS Express Mode → paste that Image URI → leave roles on **Create new role** → Create." >> "$GITHUB_STEP_SUMMARY"
+          echo "The existing ECS service is updated in place. Desired task count is left unchanged." >> "$GITHUB_STEP_SUMMARY"
