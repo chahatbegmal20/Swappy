@@ -1,6 +1,7 @@
 import uuid as uuid_mod
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi.responses import Response
 
 from apps.api.core.security import get_current_user
 from apps.api.core.storage import generate_presigned_upload_url
@@ -11,6 +12,7 @@ from apps.api.models.schemas import (
     UploadCompleteRequest,
     UploadResponse,
 )
+from apps.api.services.file_store import content_disposition, read_upload, save_upload
 
 router = APIRouter(prefix="/uploads", tags=["uploads"])
 
@@ -68,6 +70,43 @@ async def complete_upload(
     await upload.save()
 
     return UploadResponse.model_validate(upload)
+
+
+@router.post("/{upload_id}/file", response_model=UploadResponse)
+async def store_upload_file(
+    upload_id: str,
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+):
+    upload = await ContentUpload.get(upload_id)
+    if not upload:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Upload not found")
+    if not await _get_owned_project(upload.project_id, current_user):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your upload")
+
+    data = await file.read()
+    await save_upload(upload, data, file.content_type or upload.mime_type or "application/octet-stream")
+    await upload.save()
+    return UploadResponse.model_validate(upload)
+
+
+@router.get("/{upload_id}/download")
+async def download_upload(
+    upload_id: str,
+    current_user: User = Depends(get_current_user),
+):
+    upload = await ContentUpload.get(upload_id)
+    if not upload:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Upload not found")
+    if not await _get_owned_project(upload.project_id, current_user):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your upload")
+
+    data, mime = await read_upload(upload)
+    return Response(
+        content=data,
+        media_type=mime,
+        headers={"Content-Disposition": content_disposition(upload.original_filename)},
+    )
 
 
 @router.get("/{upload_id}/status", response_model=UploadResponse)

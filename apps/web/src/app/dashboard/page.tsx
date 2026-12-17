@@ -367,10 +367,9 @@ function DashboardContent() {
               <Badge variant="success">Live</Badge>
             </div>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-atelier">
-              Groq drafts hooks, captions, and angles. The first two uses are
-              free. After that, Silver keeps the in-house scorer, Platinum
-              writes a recommendation on your content, and Radiant scales it
-              with an agent.
+              The first two AI recommendations and edits are free. After that,
+              Silver keeps the in-house model for trends and the full score.
+              Platinum, Radiant, and Business read those with Qwen.
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
               <Link

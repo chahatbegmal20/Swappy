@@ -3,7 +3,8 @@
 The first two AI recommendations or edits are free.
 After that the account needs a weekly plan:
 
-- silver: in-house recommendations, with those 2 free AI uses included
+- silver: in-house model for trends and the rest of the score, with those 2 free AI uses included
+- platinum, radiant, studio, house: Qwen reads trends and every other score
 - platinum: personalised AI recommendations on a selected project
 - radiant: agents that recommend, edit, and help scale
 - studio: business, from the local equivalent of $79/week
@@ -57,6 +58,11 @@ def normalize_plan(user: User) -> str:
 def trials_remaining(user: User) -> int:
     used = int(getattr(user, "agent_trial_uses", 0) or 0)
     return max(0, TRIAL_LIMIT - used)
+
+
+def uses_qwen_analysis(user: User) -> bool:
+    """Platinum, Radiant, and both business plans. Silver stays in-house."""
+    return normalize_plan(user) in GROQ_PLANS
 
 
 def groq_access(user: User) -> str:

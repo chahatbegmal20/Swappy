@@ -3,9 +3,9 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Paperclip, Send, Sparkles, X } from "lucide-react";
+import { Download, Loader2, Paperclip, Send, Sparkles, X } from "lucide-react";
 
-import { api, type AgentChatMessage } from "@/lib/api";
+import { api, downloadTextFile, type AgentChatMessage } from "@/lib/api";
 import {
   MEDIA_ACCEPT,
   WHISPER_MAX_BYTES,
@@ -229,6 +229,21 @@ function AgentsContent() {
               )}
             >
               {m.content}
+              {m.role === "assistant" && m.content && (
+                <button
+                  type="button"
+                  className="mt-3 inline-flex items-center gap-1.5 text-xs text-champagne hover:underline"
+                  onClick={() => {
+                    const name =
+                      (projectsQuery.data || []).find((p) => p.id === projectId)?.name ||
+                      "swappy";
+                    downloadTextFile(`${name}-edit.txt`, m.content);
+                  }}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Download
+                </button>
+              )}
             </div>
           ))}
           <div ref={bottomRef} />

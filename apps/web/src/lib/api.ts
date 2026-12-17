@@ -24,6 +24,21 @@ function getApiBase() {
 
 export const API_BASE = getApiBase();
 
+export function downloadBlob(filename: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+export function downloadTextFile(filename: string, text: string) {
+  downloadBlob(filename, new Blob([text], { type: "text/plain;charset=utf-8" }));
+}
+
 interface TokenResponse {
   access_token: string;
   token_type: string;
@@ -42,6 +57,7 @@ export interface Project {
   moods: string[] | null;
   language: string | null;
   region: string | null;
+  latest_edit?: string | null;
   created_at: string;
   updated_at: string;
   uploads?: Upload[];
@@ -54,6 +70,7 @@ export interface Upload {
   original_filename: string;
   file_size_bytes: number;
   processing_status: string;
+  stored?: boolean;
   created_at: string;
 }
 
@@ -417,6 +434,29 @@ class ApiClient {
       method: "POST",
       body: JSON.stringify(data),
     });
+  }
+
+  async storeUploadFile(uploadId: string, file: File): Promise<Upload> {
+    const body = new FormData();
+    body.append("file", file, file.name);
+    return this.request(`/api/v1/uploads/${uploadId}/file`, {
+      method: "POST",
+      body,
+    });
+  }
+
+  async downloadUpload(uploadId: string, filename: string): Promise<void> {
+    const token = this.getToken();
+    const res = await fetch(`${API_BASE}/api/v1/uploads/${uploadId}/download`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ detail: "Download failed" }));
+      const detail = error.detail;
+      throw new Error(typeof detail === "string" ? detail : "Download failed");
+    }
+    const blob = await res.blob();
+    downloadBlob(filename || "upload", blob);
   }
 
   async completeUpload(data: {

@@ -154,21 +154,22 @@ function UploadContent() {
     setUploadError("");
     try {
       for (const f of files) {
-        const { upload_url, upload_id } = await api.getPresignedUrl({
+        const { upload_id, upload_url } = await api.getPresignedUrl({
           project_id: selectedProject,
           filename: f.name,
           content_type: f.type,
           file_size_bytes: f.size,
         });
-
         try {
+          await api.storeUploadFile(upload_id, f.file);
+        } catch (err) {
+          const message = err instanceof Error ? err.message : "";
+          if (message !== "Not Found") throw err;
           await fetch(upload_url, {
             method: "PUT",
             body: f.file,
             headers: { "Content-Type": f.type },
-          });
-        } catch {
-          // Mock storage or CORS — file metadata is still tracked
+          }).catch(() => undefined);
         }
 
         const kind = mediaKind(f.name, f.type);
@@ -683,8 +684,8 @@ function UploadContent() {
                       Analyzing your content...
                     </h3>
                     <p className="max-w-sm text-sm text-muted-atelier">
-                      Our AI is evaluating visuals, audio, engagement potential,
-                      and trend alignment. This may take a moment.
+                      Reading trends, audience, timing, and the rest of the
+                      draft. Your original file stays available to download.
                     </p>
                   </>
                 ) : (
@@ -696,8 +697,8 @@ function UploadContent() {
                       Ready to Analyze
                     </h3>
                     <p className="mb-2 max-w-sm text-sm text-muted-atelier">
-                      Everything is set. Hit the button below to run AI analysis
-                      on your content and get viability scores.
+                      Everything is set. Run the score, then download the
+                      original file from the project.
                     </p>
 
                     {/* Summary */}

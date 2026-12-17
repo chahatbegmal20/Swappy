@@ -116,6 +116,7 @@ class ProjectResponse(BaseModel):
     moods: Optional[list[str]] = None
     language: Optional[str] = None
     region: Optional[str] = None
+    latest_edit: Optional[str] = None
     created_at: datetime
     updated_at: datetime
     model_config = {"from_attributes": True}
@@ -152,6 +153,7 @@ class UploadResponse(BaseModel):
     original_filename: str
     file_size_bytes: int
     processing_status: str
+    stored: bool = False
     created_at: datetime
     model_config = {"from_attributes": True}
 

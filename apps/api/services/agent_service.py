@@ -659,6 +659,13 @@ async def chat(
     thread.updated_at = utcnow()
     await thread.save()
 
+    if project_id and reply.strip():
+        project = await Project.get(project_id)
+        if project and project.user_id == user.id:
+            project.latest_edit = reply.strip()[:12000]
+            project.updated_at = utcnow()
+            await project.save()
+
     return {
         "thread_id": thread.id,
         "model": chosen_model,

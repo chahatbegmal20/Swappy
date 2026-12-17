@@ -7,6 +7,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from apps.api.core.security import get_current_user
 from apps.api.models.database import ContentScore, ContentUpload, Project, User
 from apps.api.models.schemas import AnalyzeRequest, ScoreResponse
+from apps.api.services import qwen_scoring, trend_service
+from apps.api.services.file_store import read_upload
+from apps.api.services.subscription_service import uses_qwen_analysis
 
 logger = logging.getLogger(__name__)
 
@@ -53,20 +56,53 @@ async def analyze_project(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
 
     uploads = await ContentUpload.find(ContentUpload.project_id == project.id).to_list()
-    upload_file_paths = []
-    for upload in uploads:
-        local_path = os.path.join("local_uploads", upload.s3_key) if upload.s3_key else ""
-        upload_file_paths.append({
-            "local_path": local_path,
+
+    if uses_qwen_analysis(current_user):
+        trends = await trend_service.get_trends(limit=8)
+        image_bytes = None
+        image_mime = "image/jpeg"
+        for upload in uploads:
+            if upload.content_type != "thumbnail" or not upload.stored:
+                continue
+            if (upload.file_size_bytes or 0) > 4 * 1024 * 1024:
+                continue
+            try:
+                image_bytes, image_mime = await read_upload(upload)
+            except Exception:
+                image_bytes = None
+            break
+        score_data = await qwen_scoring.score_project(
+            user=current_user,
+            project=project,
+            uploads=uploads,
+            trends=trends,
+            image_bytes=image_bytes,
+            image_mime=image_mime,
+        )
+    else:
+        score_data = await _inhouse_score(project, uploads)
+
+    score = ContentScore(project_id=project.id, **score_data)
+    await score.insert()
+
+    return ScoreResponse.model_validate(score)
+
+
+async def _inhouse_score(project: Project, uploads: list) -> dict:
+    """Silver and free accounts. The ML pipeline, or the heuristic scorer if it cannot load."""
+    upload_file_paths = [
+        {
+            "local_path": os.path.join("local_uploads", upload.s3_key) if upload.s3_key else "",
             "content_type": upload.content_type,
             "filename": upload.original_filename,
-        })
-
+        }
+        for upload in uploads
+    ]
     pipeline = _get_pipeline()
     if pipeline is not None:
         # Run CPU-heavy model inference off the event loop so auth/health stay responsive
         # while sentence-transformers / XGBoost load on first request.
-        score_data = await asyncio.to_thread(
+        return await asyncio.to_thread(
             pipeline.analyze,
             title=project.name,
             description=project.description,
@@ -79,17 +115,11 @@ async def analyze_project(
             region=project.region,
             upload_file_paths=upload_file_paths,
         )
-    else:
-        from apps.api.services.scoring_engine import generate_scores
+    from apps.api.services.scoring_engine import generate_scores
 
-        # Heuristic scorer expects uploads on the project object
-        project.uploads = uploads  # type: ignore[attr-defined]
-        score_data = generate_scores(project)
-
-    score = ContentScore(project_id=project.id, **score_data)
-    await score.insert()
-
-    return ScoreResponse.model_validate(score)
+    # Heuristic scorer expects uploads on the project object
+    project.uploads = uploads  # type: ignore[attr-defined]
+    return generate_scores(project)
 
 
 @router.get("/{project_id}/scores", response_model=list[ScoreResponse])

@@ -92,6 +92,8 @@ class Project(Document):
     region: Optional[str] = None
     # Written by the agent tool save_recommendation. Idle chats do not set this.
     agent_notes: Optional[str] = None
+    # Latest assistant edit, so the project page can offer one download.
+    latest_edit: Optional[str] = None
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
@@ -112,6 +114,10 @@ class ContentUpload(Document):
     file_size_bytes: int
     metadata_: Optional[dict] = Field(default=None, alias="metadata")
     processing_status: str = "pending"
+    # True once the original bytes are in S3 or GridFS and can be downloaded.
+    stored: bool = False
+    storage_backend: Optional[str] = None
+    gridfs_id: Optional[str] = None
     created_at: datetime = Field(default_factory=utcnow)
 
     class Settings:

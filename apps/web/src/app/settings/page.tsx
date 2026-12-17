@@ -302,15 +302,15 @@ function SettingsContent() {
                 </div>
                 <p className="mt-1 text-sm text-muted-atelier">
                   {tier === "Silver"
-                    ? "In-house recommendations, with 2 free AI recommendations and edits included."
+                    ? "In-house scores for trends and the rest of the draft, with 2 free AI recommendations and edits included."
                     : tier === "Platinum"
-                      ? "Personalised AI recommendations and edits on the projects you select."
+                      ? "Qwen scores trends and the rest of the project, then writes the edit."
                       : tier === "Radiant"
-                        ? "Agents that recommend, edit, and help you scale."
+                        ? "Qwen scores the draft. Agents recommend, edit, and help you scale."
                         : tier === "Business"
-                          ? "A shared weekly studio for the brand."
+                          ? "Qwen scores the brand’s drafts on the weekly studio plan."
                           : tier === "Business Plus"
-                            ? "The fuller weekly plan for creation and scaling."
+                            ? "Qwen scores the content line on the fuller weekly plan."
                             : "2 free AI recommendations and edits, then Individual or Business."}
                 </p>
               </div>

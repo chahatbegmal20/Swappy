@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
+  Download,
   RefreshCw,
   TrendingUp,
   Users,
@@ -34,7 +35,7 @@ import {
   Tooltip,
 } from "recharts";
 
-import { api } from "@/lib/api";
+import { api, downloadTextFile, type Score } from "@/lib/api";
 import { cn, formatScore, getScoreColor } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -67,6 +68,41 @@ const EXPLANATION_SECTIONS = [
   { key: "timing_factors", label: "Timing Factors", icon: <Clock className="h-5 w-5 text-amber-400" /> },
 ];
 
+function readerLabel(version?: string): string {
+  if (!version) return "In-house model";
+  return version.toLowerCase().includes("qwen") ? "Qwen" : "In-house model";
+}
+
+function analysisText(projectName: string, score: Score): string {
+  const pct = (value: number) => `${Math.round(value * 100)}%`;
+  const lines = [
+    projectName,
+    `Read by ${readerLabel(score.model_version)}`,
+    "",
+    `Overall viability: ${pct(score.overall_viability)}`,
+    `Trend alignment: ${pct(score.trend_alignment)}`,
+    `Virality: ${pct(score.virality_probability)}`,
+    `Audience fit: ${pct(score.audience_fit)}`,
+    `Novelty: ${pct(score.novelty)}`,
+    `Competitiveness: ${pct(score.competitiveness)}`,
+    `Launch timing: ${pct(score.launch_timing)}`,
+    `Trend creation: ${pct(score.trend_creation_probability)}`,
+  ];
+  const explanations = score.explanations || {};
+  for (const [key, factors] of Object.entries(explanations)) {
+    if (!factors?.length) continue;
+    lines.push("", key.replace(/_/g, " "));
+    for (const factor of factors) lines.push(`- ${factor}`);
+  }
+  const recommendations = score.recommendations || {};
+  for (const [key, items] of Object.entries(recommendations)) {
+    if (!items?.length) continue;
+    lines.push("", key.replace(/_/g, " "));
+    for (const item of items) lines.push(`- ${item}`);
+  }
+  return lines.join("\n");
+}
+
 function resolveScoreValue(score: Record<string, unknown>, key: string): number {
   if (typeof score[key] === "number") return score[key] as number;
   const fallbackMap: Record<string, string> = {
@@ -95,6 +131,7 @@ function ProjectScorecardContent() {
   const params = useParams<{ id: string }>();
   const queryClient = useQueryClient();
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+  const [fileError, setFileError] = useState("");
 
   const { data: project, isLoading: projectLoading } = useQuery({
     queryKey: ["project", params.id],
@@ -157,6 +194,20 @@ function ProjectScorecardContent() {
             <ArrowLeft className="h-4 w-4" />
             Command
           </Link>
+          {score && (
+            <Button
+              variant="outline"
+              onClick={() =>
+                downloadTextFile(
+                  `${project?.name || "swappy"}-analysis.txt`,
+                  analysisText(project?.name || "Project", score),
+                )
+              }
+            >
+              <Download className="h-4 w-4" />
+              Download analysis
+            </Button>
+          )}
           <Button
             onClick={() => analyzeMutation.mutate()}
             loading={analyzeMutation.isPending}
@@ -190,6 +241,80 @@ function ProjectScorecardContent() {
               </p>
             </div>
 
+            <div className="mb-8 grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <Card className="border-atelier bg-surface">
+                <h2 className="text-lg font-semibold text-pearl">Your upload</h2>
+                <p className="mt-1 text-sm text-muted-atelier">
+                  The original file, ready after the score.
+                </p>
+                <div className="mt-4 space-y-3">
+                  {project?.uploads?.length ? (
+                    project.uploads.map((upload) => (
+                      <div key={upload.id} className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm text-pearl">{upload.original_filename}</p>
+                          <p className="text-xs text-muted-atelier">
+                            {upload.stored
+                              ? upload.content_type
+                              : "Saved before files were kept. Upload it again to download the original."}
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={!upload.stored}
+                          onClick={() => {
+                            setFileError("");
+                            void api
+                              .downloadUpload(upload.id, upload.original_filename)
+                              .catch((err: unknown) =>
+                                setFileError(err instanceof Error ? err.message : "Download failed"),
+                              );
+                          }}
+                        >
+                          <Download className="h-4 w-4" />
+                          Download
+                        </Button>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-sm text-muted-atelier">No file on this project yet.</p>
+                  )}
+                </div>
+                {fileError && <p className="mt-3 text-sm text-rose-300">{fileError}</p>}
+              </Card>
+              <Card className="border-atelier bg-surface">
+                <h2 className="text-lg font-semibold text-pearl">Latest edit</h2>
+                <p className="mt-1 text-sm text-muted-atelier">
+                  The newest rewrite from Agents, in one download.
+                </p>
+                {project?.latest_edit ? (
+                  <>
+                    <p className="mt-4 line-clamp-4 whitespace-pre-wrap text-sm text-pearl">
+                      {project.latest_edit}
+                    </p>
+                    <Button
+                      className="mt-4"
+                      size="sm"
+                      onClick={() =>
+                        downloadTextFile(
+                          `${project.name || "swappy"}-edit.txt`,
+                          project.latest_edit || "",
+                        )
+                      }
+                    >
+                      <Download className="h-4 w-4" />
+                      Download
+                    </Button>
+                  </>
+                ) : (
+                  <p className="mt-4 text-sm text-muted-atelier">
+                    Ask Agents for an edit on this project and it will land here.
+                  </p>
+                )}
+              </Card>
+            </div>
+
             {score && (
               <>
                 {/* Hero Section: ScoreRing + Radar */}
@@ -207,7 +332,7 @@ function ProjectScorecardContent() {
                       </p>
                     )}
                     <p className="mt-1 text-sm text-muted-atelier">
-                      Analyzed {new Date(score.scored_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                      {readerLabel(score.model_version)} · Analyzed {new Date(score.scored_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                     </p>
                   </Card>
 

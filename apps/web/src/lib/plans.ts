@@ -25,11 +25,11 @@ export const PLANS: {
     name: "Silver",
     eyebrow: "In-house model",
     summary:
-      "2 free AI recommendations and edits, then Swappy’s own model keeps guiding what to publish.",
+      "2 free AI recommendations and edits, then Swappy’s in-house model scores trends and the rest of the draft.",
     includes: [
       "2 free AI recommendations and edits included",
-      "Trend, audience, timing, and viability scores",
-      "Clear recommendations you can use on the next draft",
+      "In-house scores for trends, audience, timing, and viability",
+      "Download the original upload after the score",
     ],
   },
   {
@@ -38,11 +38,11 @@ export const PLANS: {
     name: "Platinum",
     eyebrow: "AI recommendations",
     summary:
-      "A personalised AI recommendation on the project you choose, plus edits that fit that content.",
+      "Qwen scores trends and every other part of the project you choose, then writes the next edit.",
     includes: [
-      "Everything in Silver",
-      "AI reads your score, audience, and signed-in Radar",
+      "Qwen scores trends, audience, timing, and the full draft",
       "A personalised recommendation and a ready next move",
+      "One-button download of the edit and the original file",
       "20 AI recommendations a day",
     ],
   },
@@ -54,8 +54,8 @@ export const PLANS: {
     summary:
       "Agents that recommend, edit, and help you grow a content line in your voice.",
     includes: [
-      "Everything in Platinum",
-      "Hooks, captions, scripts, and edits",
+      "Qwen scores trends and the rest of the draft",
+      "Hooks, captions, scripts, and edits you can download",
       "Series ideas and publish moves for your account",
       "40 agent turns a day",
     ],
@@ -68,9 +68,9 @@ export const PLANS: {
     summary:
       "A shared studio for a brand. Weekly AI recommendations and edits for the whole account.",
     includes: [
-      "Team-ready recommendations and edits",
+      "Qwen scores trends and the rest of the brand’s drafts",
+      "Team-ready recommendations and edits you can download",
       "Radar inside the signed-in studio",
-      "A weekly content rhythm the brand can repeat",
       "40 AI turns a day",
     ],
   },
@@ -82,9 +82,9 @@ export const PLANS: {
     summary:
       "The fuller house plan. Agents recommend, edit, and scale the content line with you.",
     includes: [
-      "Everything in Business",
+      "Qwen scores trends and the rest of the content line",
       "Higher weekly pace for creation and edits",
-      "Personal scaling help across the content line",
+      "Download each edit and the original upload",
       "80 agent turns a day",
     ],
   },
