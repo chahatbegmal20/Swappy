@@ -34,7 +34,7 @@ function AgentsContent() {
   const [threadId, setThreadId] = useState<string | undefined>();
   const [messages, setMessages] = useState<AgentChatMessage[]>([]);
   const [error, setError] = useState("");
-  const [modelId, setModelId] = useState("");
+  const [modelOverride, setModelOverride] = useState<string | null>(null);
   const [attachment, setAttachment] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -48,10 +48,7 @@ function AgentsContent() {
     queryFn: () => api.getAgentModels(),
   });
 
-  useEffect(() => {
-    const preferred = statusQuery.data?.preferred_model;
-    if (preferred && !modelId) setModelId(preferred);
-  }, [statusQuery.data?.preferred_model, modelId]);
+  const modelId = modelOverride || statusQuery.data?.preferred_model || "";
 
   const projectsQuery = useQuery({
     queryKey: ["projects"],
@@ -166,7 +163,7 @@ function AgentsContent() {
             value={modelId}
             onChange={(e) => {
               const next = e.target.value;
-              setModelId(next);
+              setModelOverride(next);
               void api.updateAgentSettings({ preferred_model: next }).catch(() => undefined);
             }}
             className="h-11 w-full rounded-xl border border-atelier bg-surface-raised px-3 text-sm text-pearl focus:border-champagne focus:outline-none"
