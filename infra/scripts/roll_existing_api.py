@@ -43,6 +43,13 @@ def aws(*args: str) -> dict:
     )
     if proc.returncode != 0:
         sys.stderr.write(proc.stderr)
+        denied = "AccessDenied" in proc.stderr or "AccessDeniedException" in proc.stderr
+        if denied and args[:2] == ("ecs", "list-clusters"):
+            print(
+                "Image is in ECR. This GitHub user cannot list ECS clusters, "
+                "so the running service was left unchanged."
+            )
+            raise SystemExit(0)
         raise SystemExit(proc.returncode)
     if not proc.stdout.strip():
         return {}
