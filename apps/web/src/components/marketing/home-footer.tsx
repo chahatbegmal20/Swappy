@@ -10,6 +10,9 @@ export function HomeFooter() {
         Creator intelligence today. AI agents tomorrow.
       </p>
       <p className="mt-6 flex flex-wrap justify-center gap-4 text-sm text-muted-atelier">
+        <Link href="/subscriptions" className="hover:text-pearl">
+          Plans
+        </Link>
         <Link href="/trends" className="hover:text-pearl">
           Trends
         </Link>

@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Send, Sparkles } from "lucide-react";
 
@@ -22,7 +23,6 @@ function AgentsContent() {
   const queryClient = useQueryClient();
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const [message, setMessage] = useState("");
-  const [model, setModel] = useState("");
   const [projectId, setProjectId] = useState("");
   const [includeTrends, setIncludeTrends] = useState(true);
   const [threadId, setThreadId] = useState<string | undefined>();
@@ -34,21 +34,10 @@ function AgentsContent() {
     queryFn: () => api.getAgentStatus(),
   });
 
-  const modelsQuery = useQuery({
-    queryKey: ["agent-models"],
-    queryFn: () => api.getAgentModels(),
-  });
-
   const projectsQuery = useQuery({
     queryKey: ["projects"],
     queryFn: () => api.getProjects(),
   });
-
-  const selectedModel =
-    model ||
-    statusQuery.data?.preferred_model ||
-    modelsQuery.data?.[0]?.id ||
-    "";
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -58,7 +47,6 @@ function AgentsContent() {
     mutationFn: () =>
       api.agentChat({
         message: message.trim(),
-        model: selectedModel || undefined,
         project_id: projectId || undefined,
         include_trends: includeTrends,
         thread_id: threadId,
@@ -75,11 +63,6 @@ function AgentsContent() {
     },
   });
 
-  const modelHint = useMemo(() => {
-    const found = modelsQuery.data?.find((m) => m.id === selectedModel);
-    return found?.best_for || "Free-tier Flash family";
-  }, [selectedModel, modelsQuery.data]);
-
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!message.trim() || chatMutation.isPending) return;
@@ -87,55 +70,57 @@ function AgentsContent() {
   };
 
   const configured = statusQuery.data?.configured ?? true;
+  const access = statusQuery.data?.groq_access || "trial";
+  const locked = access === "locked";
+  const paid = access === "platinum" || access === "radiant";
+  const trialsLeft = statusQuery.data?.trials_remaining;
   const remaining = statusQuery.data?.chats_remaining_today;
+  const usageLabel = paid
+    ? `${statusQuery.data?.plan || access} · ${remaining ?? "—"} left today`
+    : typeof trialsLeft === "number"
+      ? `${trialsLeft} free AI uses left`
+      : "2 free AI uses";
 
   return (
     <StudioShell
       title="Agents"
-      subtitle="Ask for hooks, captions, and angles — powered by Swappy’s free Gemini tier."
+      subtitle="Create and update with Groq. The first two uses are free, then a plan."
       actions={
-        typeof remaining === "number" ? (
-          <span className="rounded-xl border border-atelier px-3 py-1.5 text-xs text-muted-atelier">
-            {remaining} chats left today
-          </span>
-        ) : null
+        <Link
+          href="/subscriptions"
+          className="rounded-xl border border-atelier px-3 py-1.5 text-xs text-muted-atelier hover:border-champagne/40 hover:text-pearl"
+        >
+          {usageLabel}
+        </Link>
       }
     >
       {!configured && (
         <div className="mb-6 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-pearl">
           Agents is not configured on the API yet. An admin needs to set{" "}
-          <code className="text-champagne">GOOGLE_API_KEY</code> from Google AI
-          Studio on the server.
+          <code className="text-champagne">GROQ_API_KEY</code> from Groq on the
+          server.
         </div>
       )}
 
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-        <label className="min-w-0 flex-1 space-y-1.5">
-          <span className="text-[11px] uppercase tracking-[0.2em] text-muted-atelier">
-            Model
-          </span>
-          <select
-            value={selectedModel}
-            onChange={(e) => setModel(e.target.value)}
-            className="w-full rounded-xl border border-atelier bg-surface-raised px-3 py-2.5 text-sm text-pearl focus:border-champagne focus:outline-none"
-          >
-            {(modelsQuery.data || []).map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-          <span className="block text-xs text-muted-atelier">{modelHint}</span>
-        </label>
+      {locked && (
+        <div className="mb-6 rounded-2xl border border-champagne/30 bg-champagne/10 px-4 py-3 text-sm text-pearl">
+          The two free AI uses are finished.{" "}
+          <Link href="/subscriptions" className="text-champagne underline-offset-2 hover:underline">
+            Choose Silver, Platinum, or Radiant
+          </Link>{" "}
+          to keep going. Silver stays on the in-house scorer. Radiant unlocks this agent.
+        </div>
+      )}
 
-        <label className="min-w-0 flex-1 space-y-1.5">
+      <div className="mb-4 grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
+        <label className="min-w-0 space-y-1.5">
           <span className="text-[11px] uppercase tracking-[0.2em] text-muted-atelier">
             Project context
           </span>
           <select
             value={projectId}
             onChange={(e) => setProjectId(e.target.value)}
-            className="w-full rounded-xl border border-atelier bg-surface-raised px-3 py-2.5 text-sm text-pearl focus:border-champagne focus:outline-none"
+            className="h-11 w-full rounded-xl border border-atelier bg-surface-raised px-3 text-sm text-pearl focus:border-champagne focus:outline-none"
           >
             <option value="">None</option>
             {(projectsQuery.data || []).map((p) => (
@@ -146,7 +131,7 @@ function AgentsContent() {
           </select>
         </label>
 
-        <label className="flex items-center gap-2 rounded-xl border border-atelier px-3 py-2.5 text-sm text-pearl">
+        <label className="flex h-11 items-center gap-2 rounded-xl border border-atelier px-3 text-sm text-pearl">
           <input
             type="checkbox"
             checked={includeTrends}
@@ -202,12 +187,12 @@ function AgentsContent() {
               rows={2}
               placeholder="Ask for hooks, captions, scripts…"
               className="min-h-[52px] flex-1 resize-none rounded-xl border border-atelier bg-surface-raised px-3 py-2.5 text-sm text-pearl placeholder:text-muted-atelier focus:border-champagne focus:outline-none"
-              disabled={chatMutation.isPending || !configured}
+              disabled={chatMutation.isPending || !configured || locked}
             />
             <Button
               type="submit"
               disabled={
-                chatMutation.isPending || !message.trim() || !configured
+                chatMutation.isPending || !message.trim() || !configured || locked
               }
               className="shrink-0 self-end"
             >

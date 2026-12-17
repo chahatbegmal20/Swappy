@@ -52,6 +52,9 @@ class UserResponse(BaseModel):
     region: Optional[str] = None
     language: str
     avatar_url: Optional[str] = None
+    subscription_plan: str = "free"
+    subscription_country: str = "US"
+    agent_trial_uses: int = 0
     created_at: datetime
     # True if the account has a Swappy email/password credential set. Social-only
     # users start out as False and can toggle it via /auth/set-password.
@@ -250,7 +253,7 @@ class MarketOverview(BaseModel):
     regional_highlights: list[dict] = []
 
 
-# Studio Agents (shared platform Gemini free-tier key)
+# Studio Agents (shared Groq free-tier key)
 class AgentModelInfo(BaseModel):
     id: str
     label: str
@@ -263,6 +266,24 @@ class AgentStatusResponse(BaseModel):
     daily_limit: int
     chats_used_today: int
     chats_remaining_today: int
+    plan: str = "free"
+    trial_limit: int = 2
+    trials_remaining: int = 2
+    groq_access: str = "trial"
+
+
+class SubscriptionStatus(BaseModel):
+    plan: str
+    country: str
+    trial_limit: int
+    trial_uses: int
+    trials_remaining: int
+    groq_access: str
+
+
+class SubscriptionUpdate(BaseModel):
+    plan: str
+    country: str
 
 
 class AgentSettingsUpdate(BaseModel):

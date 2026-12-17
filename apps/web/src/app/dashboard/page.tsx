@@ -190,7 +190,7 @@ function DashboardContent() {
       <div className="mb-8 grid gap-3 sm:grid-cols-3">
         <Lane title="Score" body="Upload a draft. Feel the prediction." href="/upload" live />
         <Lane title="Radar" body="What’s heating up before you create." href="/trends" live />
-        <Lane title="Agents" body="Create & refine with AI." href="/agents" live />
+        <Lane title="Agents" body="Two free AI uses, then a plan." href="/agents" live />
       </div>
 
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.9fr)]">
@@ -367,16 +367,26 @@ function DashboardContent() {
               <Badge variant="success">Live</Badge>
             </div>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-atelier">
-              Draft hooks, captions, and angles with Gemini Flash on Swappy’s
-              free tier — optionally grounded in a project score and the radar.
+              Groq drafts hooks, captions, and angles. The first two uses are
+              free. After that, Silver keeps the in-house scorer, Platinum
+              writes a recommendation on your content, and Radiant scales it
+              with an agent.
             </p>
-            <Link
-              href="/agents"
-              className="mt-5 inline-flex items-center gap-2 rounded-xl border border-champagne/40 bg-champagne/10 px-3 py-2 text-sm text-pearl transition hover:bg-champagne/15"
-            >
-              Open Agents
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Link
+                href="/agents"
+                className="inline-flex items-center gap-2 rounded-xl border border-champagne/40 bg-champagne/10 px-3 py-2 text-sm text-pearl transition hover:bg-champagne/15"
+              >
+                Open Agents
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/subscriptions"
+                className="inline-flex items-center gap-2 rounded-xl border border-atelier px-3 py-2 text-sm text-pearl transition hover:border-champagne/40"
+              >
+                View plans
+              </Link>
+            </div>
           </section>
         </div>
 

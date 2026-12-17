@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
 import {
@@ -300,18 +301,20 @@ function SettingsContent() {
                   <Badge variant={tierVariant}>{tier}</Badge>
                 </div>
                 <p className="mt-1 text-sm text-muted-atelier">
-                  {tier === "Free"
-                    ? "Upgrade to Pro for unlimited analyses and advanced trend insights."
-                    : tier === "Pro"
-                      ? "You have access to all Pro features."
-                      : "Full access to all Enterprise features and priority support."}
+                  {tier === "Silver"
+                    ? "In-house XGBoost recommendations. Upgrade for AI on your content."
+                    : tier === "Platinum"
+                      ? "AI recommendations on the projects you select."
+                      : tier === "Radiant"
+                        ? "AI agents that create and help you scale content."
+                        : "Two free AI uses, then Silver, Platinum, or Radiant."}
                 </p>
               </div>
-              {tier === "Free" && (
+              <Link href="/subscriptions">
                 <Button variant="outline" size="sm">
-                  Upgrade
+                  {tier === "free" || tier === "Free" ? "View plans" : "Change plan"}
                 </Button>
-              )}
+              </Link>
             </div>
           </CardContent>
         </Card>

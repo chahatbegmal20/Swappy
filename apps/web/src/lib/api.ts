@@ -159,6 +159,19 @@ export interface AgentStatus {
   daily_limit: number;
   chats_used_today: number;
   chats_remaining_today: number;
+  plan?: string;
+  trial_limit?: number;
+  trials_remaining?: number;
+  groq_access?: "trial" | "platinum" | "radiant" | "locked" | string;
+}
+
+export interface SubscriptionStatus {
+  plan: string;
+  country: string;
+  trial_limit: number;
+  trial_uses: number;
+  trials_remaining: number;
+  groq_access: string;
 }
 
 export interface AgentChatMessage {
@@ -182,8 +195,13 @@ class ApiClient {
   setToken(token: string | null) {
     this.token = token;
     if (typeof window !== "undefined") {
-      if (token) localStorage.setItem("swappy_token", token);
-      else localStorage.removeItem("swappy_token");
+      if (token) {
+        localStorage.setItem("swappy_token", token);
+        sessionStorage.setItem("swappy_last_active", String(Date.now()));
+      } else {
+        localStorage.removeItem("swappy_token");
+        sessionStorage.removeItem("swappy_last_active");
+      }
     }
   }
 
@@ -228,6 +246,9 @@ class ApiClient {
             : detail
               ? JSON.stringify(detail)
               : `HTTP ${res.status}`;
+      if (res.status === 401 && typeof window !== "undefined") {
+        void import("./session").then((mod) => mod.endSession());
+      }
       throw new Error(message);
     }
 
@@ -488,7 +509,21 @@ class ApiClient {
     return this.request("/api/v1/dashboard/market");
   }
 
-  // Studio Agents (shared free Gemini on API host)
+  async getSubscription(): Promise<SubscriptionStatus> {
+    return this.request("/api/v1/subscriptions/me");
+  }
+
+  async updateSubscription(data: {
+    plan: "silver" | "platinum" | "radiant";
+    country: string;
+  }): Promise<SubscriptionStatus> {
+    return this.request("/api/v1/subscriptions/me", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+  }
+
+  // Studio Agents (shared Groq key on the API host)
   async getAgentModels(): Promise<AgentModelInfo[]> {
     return this.request("/api/v1/agents/models");
   }

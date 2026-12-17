@@ -11,6 +11,9 @@ export interface User {
   region?: string;
   language: string;
   avatar_url?: string;
+  subscription_plan?: string;
+  subscription_country?: string;
+  agent_trial_uses?: number;
   created_at: string;
   has_password?: boolean;
 }

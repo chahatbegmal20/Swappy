@@ -33,8 +33,12 @@ class User(Document):
     region: Optional[str] = None
     language: str = "en"
     avatar_url: Optional[str] = None
-    # Studio Agents (shared platform Gemini key; soft per-user daily cap)
-    preferred_agent_model: str = "gemini-flash-lite-latest"
+    # Subscriptions: free until 2 Groq trials are used, then silver / platinum / radiant.
+    subscription_plan: str = "free"
+    subscription_country: str = "US"
+    agent_trial_uses: int = 0
+    # Studio Agents (shared Groq key; soft per-user daily cap on paid plans)
+    preferred_agent_model: str = "openai/gpt-oss-20b"
     agent_chats_day: Optional[str] = None  # YYYY-MM-DD UTC
     agent_chats_today: int = 0
     created_at: datetime = Field(default_factory=utcnow)

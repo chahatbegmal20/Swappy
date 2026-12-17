@@ -1,17 +1,15 @@
-"""Studio Agents — Google ADK + shared free Gemini Developer API key.
+"""Studio Agents — shared free Groq API (OpenAI-compatible chat).
 
-Users do not bring their own keys. The API host sets GOOGLE_API_KEY (AI Studio
-free tier). Each Swappy account has a soft daily chat cap so one user cannot
-drain the whole free quota.
+Users do not bring their own keys. The API host sets GROQ_API_KEY.
+Each Swappy account has a soft daily chat cap so one user cannot drain the quota.
 """
 from __future__ import annotations
 
-import asyncio
 import logging
-import os
 from datetime import datetime, timezone
 from typing import Any, Optional
 
+import httpx
 from fastapi import HTTPException, status
 
 from apps.api.core.config import settings
@@ -22,31 +20,26 @@ from apps.api.models.database import (
     User,
     utcnow,
 )
-from apps.api.services import trend_service
+from apps.api.services import subscription_service, trend_service
 
 logger = logging.getLogger(__name__)
 
-_agent_env_lock = asyncio.Lock()
-
+GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 MAX_THREAD_MESSAGES = 20
 MAX_TRENDS_IN_CONTEXT = 8
 
 _MODEL_META: dict[str, dict[str, str]] = {
-    "gemini-flash-lite-latest": {
-        "label": "Flash Lite (latest)",
-        "best_for": "Fast drafts, hooks, and high-volume free-tier use",
+    "openai/gpt-oss-20b": {
+        "label": "GPT-OSS 20B",
+        "best_for": "Fast hooks, captions, and everyday drafts",
     },
-    "gemini-flash-latest": {
-        "label": "Flash (latest)",
-        "best_for": "Balanced content ideas and recommendations",
+    "openai/gpt-oss-120b": {
+        "label": "GPT-OSS 120B",
+        "best_for": "Stronger scripts and recommendations",
     },
-    "gemini-3.5-flash-lite": {
-        "label": "3.5 Flash Lite",
-        "best_for": "Lightweight captions and quick rewrites",
-    },
-    "gemini-3.5-flash": {
-        "label": "3.5 Flash",
-        "best_for": "Richer scripts and trend-aware angles",
+    "qwen/qwen3.8-27b": {
+        "label": "Qwen 3.8 27B",
+        "best_for": "Alternate voice for rewrites and angles",
     },
 }
 
@@ -63,13 +56,25 @@ Rules:
 - Never ask the user for API keys.
 """
 
+PLATINUM_INSTRUCTION = """You are Swappy Studio's Platinum recommendation agent.
+
+The creator already has an in-house score. Your job is a personalised recommendation
+on the project in context: what to change, why it should move, and the next post.
+
+Rules:
+- Use the project score, audience, and trend context. Do not invent metrics.
+- Lead with the recommendation, then one concrete rewrite or angle.
+- Keep it shorter than a full content series unless the user asks.
+- Never ask the user for API keys.
+"""
+
 
 def list_free_models() -> list[dict[str, str]]:
     models: list[dict[str, str]] = []
     for model_id in settings.agent_free_model_ids():
         meta = _MODEL_META.get(
             model_id,
-            {"label": model_id, "best_for": "Free-tier Gemini Flash family"},
+            {"label": model_id, "best_for": "Groq free-tier model"},
         )
         models.append({"id": model_id, "label": meta["label"], "best_for": meta["best_for"]})
     return models
@@ -107,12 +112,12 @@ def _truncate(text: str, limit: int = 1200) -> str:
 
 
 def platform_key_configured() -> bool:
-    return bool(settings.resolve_gemini_api_key())
+    return bool(settings.resolve_agent_api_key())
 
 
-async def ensure_daily_quota(user: User) -> tuple[int, int]:
+async def ensure_daily_quota(user: User, limit: Optional[int] = None) -> tuple[int, int]:
     """Return (used_today, limit). Raises 429 if the soft daily cap is hit."""
-    limit = max(1, int(settings.AGENT_DAILY_CHAT_LIMIT or 40))
+    limit = max(1, int(limit or settings.AGENT_DAILY_CHAT_LIMIT or 40))
     today = _utc_day()
     if user.agent_chats_day != today:
         user.agent_chats_day = today
@@ -140,16 +145,28 @@ async def bump_daily_quota(user: User) -> None:
     await user.save()
 
 
+def _daily_limit_for(access: str) -> int:
+    if access == "platinum":
+        return 20
+    return max(1, int(settings.AGENT_DAILY_CHAT_LIMIT or 40))
+
+
 def status_payload(user: User) -> dict[str, Any]:
     today = _utc_day()
     used = int(user.agent_chats_today or 0) if user.agent_chats_day == today else 0
-    limit = max(1, int(settings.AGENT_DAILY_CHAT_LIMIT or 40))
+    access = subscription_service.groq_access(user)
+    limit = _daily_limit_for(access)
+    sub = subscription_service.status_for(user)
     return {
         "configured": platform_key_configured(),
-        "preferred_model": user.preferred_agent_model or settings.AGENT_DEFAULT_MODEL,
+        "preferred_model": settings.AGENT_DEFAULT_MODEL,
         "daily_limit": limit,
         "chats_used_today": used,
         "chats_remaining_today": max(0, limit - used),
+        "plan": sub["plan"],
+        "trial_limit": sub["trial_limit"],
+        "trials_remaining": sub["trials_remaining"],
+        "groq_access": access,
     }
 
 
@@ -215,141 +232,93 @@ async def build_trend_context(*, include_trends: bool) -> list[dict[str, Any]]:
     ]
 
 
-def _map_gemini_error(exc: Exception) -> HTTPException:
-    text = str(exc).lower()
-    raw = str(exc)
-    if any(token in text for token in ("429", "resource_exhausted", "rate limit", "quota")):
+def _map_groq_response(status_code: int, body: str) -> HTTPException:
+    text = body.lower()
+    if status_code == 429 or "rate limit" in text or "quota" in text:
         return HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=(
-                "Gemini free-tier rate limit hit on Swappy's shared AI Studio project. "
-                "Wait a minute, switch to Flash Lite, or try again later."
-            ),
+            detail="Groq free-tier limit hit. Wait a minute and try again.",
         )
-    if any(token in text for token in ("api key", "permission", "unauthenticated", "401", "403")):
+    if status_code in {401, 403} or "invalid api key" in text or "invalid_api_key" in text:
         return HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=(
-                "Studio Agents cannot reach Gemini — check GOOGLE_API_KEY on the API host."
-            ),
+            detail="Studio Agents cannot reach Groq. Check GROQ_API_KEY on the API host.",
         )
-    logger.exception("Agent run failed: %s", raw)
+    logger.error("Groq chat failed status=%s body=%s", status_code, body[:400])
     return HTTPException(
         status_code=status.HTTP_502_BAD_GATEWAY,
-        detail="Gemini agent request failed. Try again, or switch models.",
+        detail="Groq agent request failed. Try again.",
     )
 
 
-async def _run_adk_agent(
+async def _run_groq_agent(
     *,
     api_key: str,
     model: str,
     user_message: str,
     project_ctx: dict[str, Any],
     trends_ctx: list[dict[str, Any]],
+    instruction: str,
 ) -> str:
+    preamble_parts = [
+        "Context for this turn:",
+        f"- project: {project_ctx}",
+        f"- trends: {trends_ctx if trends_ctx else '(not included)'}",
+        "",
+        f"User request:\n{user_message}",
+    ]
+    composed = "\n".join(preamble_parts)
+    payload = {
+        "model": model,
+        "temperature": 0.7,
+        "max_tokens": 1200,
+        "reasoning_effort": "low",
+        "messages": [
+            {"role": "system", "content": instruction},
+            {"role": "user", "content": composed},
+        ],
+    }
     try:
-        from google.adk.agents import LlmAgent
-        from google.adk.runners import InMemoryRunner
-        from google.genai import types
-    except ImportError as exc:
+        async with httpx.AsyncClient(timeout=60) as client:
+            response = await client.post(
+                GROQ_CHAT_URL,
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json=payload,
+            )
+    except httpx.HTTPError as exc:
+        logger.exception("Groq request failed")
         raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=(
-                "Agent dependencies are not installed on this API host. "
-                "Install google-adk and google-genai (see requirements-api.txt)."
-            ),
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not reach Groq. Try again in a moment.",
         ) from exc
 
-    def get_project_summary() -> dict:
-        """Return the active Swappy project metadata and latest score summary."""
-        return project_ctx
+    if response.status_code >= 400:
+        raise _map_groq_response(response.status_code, response.text)
 
-    def get_trend_radar() -> dict:
-        """Return recent Swappy trend signals for content recommendations."""
-        return {"trends": trends_ctx, "count": len(trends_ctx)}
-
-    agent = LlmAgent(
-        model=model,
-        name="swappy_creator_coach",
-        description="Helps Swappy creators write and refine content with project + trend context.",
-        instruction=CREATOR_COACH_INSTRUCTION,
-        tools=[get_project_summary, get_trend_radar],
-    )
-
-    app_name = "swappy_studio_agents"
-    runner_user = "swappy_user"
-    runner = InMemoryRunner(agent=agent, app_name=app_name)
-    session = await runner.session_service.create_session(
-        app_name=app_name,
-        user_id=runner_user,
-    )
-
-    preamble_parts = [
-        "Context for this turn (also available via tools):",
-        f"- project: {project_ctx}",
-    ]
-    if trends_ctx:
-        preamble_parts.append(f"- trends: {trends_ctx}")
-    else:
-        preamble_parts.append("- trends: (not included)")
-    preamble_parts.append("")
-    preamble_parts.append(f"User request:\n{user_message}")
-    composed = "\n".join(preamble_parts)
-    content = types.Content(role="user", parts=[types.Part.from_text(text=composed)])
-
-    async with _agent_env_lock:
-        previous_key = os.environ.get("GOOGLE_API_KEY")
-        previous_vertex = os.environ.get("GOOGLE_GENAI_USE_VERTEXAI")
-        previous_enterprise = os.environ.get("GOOGLE_GENAI_USE_ENTERPRISE")
-        os.environ["GOOGLE_API_KEY"] = api_key
-        os.environ["GOOGLE_GENAI_USE_VERTEXAI"] = "FALSE"
-        os.environ["GOOGLE_GENAI_USE_ENTERPRISE"] = "FALSE"
-        try:
-            final_text = ""
-            async for event in runner.run_async(
-                user_id=runner_user,
-                session_id=session.id,
-                new_message=content,
-            ):
-                if getattr(event, "is_final_response", None) and event.is_final_response():
-                    if event.content and event.content.parts:
-                        chunks = [
-                            getattr(part, "text", None)
-                            for part in event.content.parts
-                            if getattr(part, "text", None)
-                        ]
-                        if chunks:
-                            final_text = "\n".join(chunks)
-                    break
-                if event.content and event.content.parts:
-                    chunks = [
-                        getattr(part, "text", None)
-                        for part in event.content.parts
-                        if getattr(part, "text", None)
-                    ]
-                    if chunks:
-                        final_text = "\n".join(chunks)
-            if not final_text.strip():
-                raise RuntimeError("Agent returned an empty response")
-            return final_text.strip()
-        except HTTPException:
-            raise
-        except Exception as exc:
-            raise _map_gemini_error(exc) from exc
-        finally:
-            if previous_key is None:
-                os.environ.pop("GOOGLE_API_KEY", None)
-            else:
-                os.environ["GOOGLE_API_KEY"] = previous_key
-            if previous_vertex is None:
-                os.environ.pop("GOOGLE_GENAI_USE_VERTEXAI", None)
-            else:
-                os.environ["GOOGLE_GENAI_USE_VERTEXAI"] = previous_vertex
-            if previous_enterprise is None:
-                os.environ.pop("GOOGLE_GENAI_USE_ENTERPRISE", None)
-            else:
-                os.environ["GOOGLE_GENAI_USE_ENTERPRISE"] = previous_enterprise
+    data = response.json()
+    choices = data.get("choices") or []
+    message = (choices[0] or {}).get("message") if choices else None
+    text = ""
+    if isinstance(message, dict):
+        content = message.get("content")
+        if isinstance(content, str):
+            text = content
+        elif isinstance(content, list):
+            text = "\n".join(
+                part.get("text", "")
+                for part in content
+                if isinstance(part, dict) and part.get("text")
+            )
+    text = text.strip()
+    if not text:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Groq returned an empty reply. Try again.",
+        )
+    return text
 
 
 def _message_dict(role: str, content: str, model: Optional[str] = None) -> dict:
@@ -370,35 +339,37 @@ async def chat(
     include_trends: bool = True,
     thread_id: Optional[str] = None,
 ) -> dict[str, Any]:
-    api_key = settings.resolve_gemini_api_key()
+    _ = model  # Accounts no longer pick a model. Groq stays on the studio default.
+    api_key = settings.resolve_agent_api_key()
     if not api_key:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=(
-                "Studio Agents is not configured. Set GOOGLE_API_KEY on the API "
-                "(free key from https://aistudio.google.com/apikey)."
+                "Studio Agents is not configured. Set GROQ_API_KEY on the API "
+                "(free key from https://console.groq.com/keys)."
             ),
         )
 
-    await ensure_daily_quota(user)
-    chosen_model = resolve_model(model, user.preferred_agent_model)
+    access = subscription_service.require_groq_access(user, project_id=project_id)
+    if access in {"platinum", "radiant"}:
+        await ensure_daily_quota(user, limit=_daily_limit_for(access))
+    chosen_model = resolve_model(None, None)
     project_ctx = await build_project_context(user, project_id)
     trends_ctx = await build_trend_context(include_trends=include_trends)
+    instruction = PLATINUM_INSTRUCTION if access == "platinum" else CREATOR_COACH_INSTRUCTION
 
-    reply = await _run_adk_agent(
+    reply = await _run_groq_agent(
         api_key=api_key,
         model=chosen_model,
         user_message=message.strip(),
         project_ctx=project_ctx,
         trends_ctx=trends_ctx,
+        instruction=instruction,
     )
 
+    if access == "trial":
+        user.agent_trial_uses = int(user.agent_trial_uses or 0) + 1
     await bump_daily_quota(user)
-
-    if model and model in set(settings.agent_free_model_ids()):
-        if user.preferred_agent_model != chosen_model:
-            user.preferred_agent_model = chosen_model
-            await user.save()
 
     thread: AgentThread | None = None
     if thread_id:

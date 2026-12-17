@@ -43,7 +43,7 @@ export function getTrendSourceUrl(trend: TrendSignal): string {
 
 export function getTrendSourceLabel(trend: TrendSignal): string {
   const source = (trend.source || "").toLowerCase();
-  if (source === "google_trends") return "Open on Google Trends";
+  if (source === "google_trends") return "Open reference trend";
   if (source === "reddit") return "Open on Reddit";
   if (source === "hackernews") return "Open on Hacker News";
   return "Open source";

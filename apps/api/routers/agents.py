@@ -1,4 +1,4 @@
-"""Studio Agents HTTP API — shared free Gemini key on the API host."""
+"""Studio Agents HTTP API — shared free Groq key on the API host."""
 from fastapi import APIRouter, Depends
 
 from apps.api.core.security import get_current_user

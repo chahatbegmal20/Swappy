@@ -7,6 +7,7 @@ import {
   Upload,
   TrendingUp,
   Sparkles,
+  Crown,
   Settings,
   type LucideIcon,
 } from "lucide-react";
@@ -41,6 +42,12 @@ const LANES: {
     label: "Agents",
     hint: "Create",
     icon: Sparkles,
+  },
+  {
+    href: "/subscriptions",
+    label: "Plans",
+    hint: "Subscribe",
+    icon: Crown,
   },
   {
     href: "/settings",
