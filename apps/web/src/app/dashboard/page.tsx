@@ -190,7 +190,7 @@ function DashboardContent() {
       <div className="mb-8 grid gap-3 sm:grid-cols-3">
         <Lane title="Score" body="Upload a draft. Feel the prediction." href="/upload" live />
         <Lane title="Radar" body="What’s heating up before you create." href="/trends" live />
-        <Lane title="Agents" body="Two free AI uses, then a plan." href="/agents" live />
+        <Lane title="Agents" body="2 free AI recommendations and edits, then a weekly plan." href="/agents" live />
       </div>
 
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.9fr)]">

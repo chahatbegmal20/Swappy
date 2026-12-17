@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ArrowUpRight, Sparkles, Target, Waves } from "lucide-react";
+import { ArrowUpRight, Sparkles, Target } from "lucide-react";
 
 const LANES = [
   {
@@ -11,26 +11,17 @@ const LANES = [
     title: "Score lane",
     status: "Live",
     copy: "Drop a draft. Feel predictive confidence — virality, fit, timing — before you publish.",
-    href: "/upload",
-    cta: "Open score studio",
-  },
-  {
-    id: "radar",
-    icon: Waves,
-    title: "Radar lane",
-    status: "Live",
-    copy: "Ride demand curves. Explore what’s heating up and what’s fading in your niche.",
-    href: "/trends",
-    cta: "Enter radar",
+    href: "/auth/login",
+    cta: "Sign in to score",
   },
   {
     id: "agents",
     icon: Sparkles,
     title: "Agent lane",
-    status: "Soon",
-    copy: "Create, edit, and refine with AI agents + MCP — the experience center’s next wing.",
-    href: "/auth/register",
-    cta: "Join the wait",
+    status: "Live",
+    copy: "Two free AI recommendations and edits, then a plan that keeps creating with you.",
+    href: "/subscriptions",
+    cta: "See plans",
   },
 ];
 
@@ -47,15 +38,14 @@ export function HomeExperience() {
             Experience center
           </p>
           <h2 className="font-display mt-4 text-3xl font-semibold tracking-tight text-pearl sm:text-5xl">
-            Three lanes. One studio.
+            Sign in. Then the studio opens.
           </h2>
           <p className="mt-4 text-base leading-relaxed text-muted-atelier sm:text-lg">
-            After you sign in, Swappy feels like an atelier — not a spreadsheet.
-            Start in Score or Radar today; Agents open next.
+            Score and agents wait inside your account. Radar opens only after you sign in.
           </p>
         </div>
 
-        <div className="mt-14 grid gap-5 lg:grid-cols-3">
+        <div className="mt-14 grid gap-5 lg:grid-cols-2">
           {LANES.map((lane, i) => {
             const Icon = lane.icon;
             return (

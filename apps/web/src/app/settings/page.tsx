@@ -302,12 +302,16 @@ function SettingsContent() {
                 </div>
                 <p className="mt-1 text-sm text-muted-atelier">
                   {tier === "Silver"
-                    ? "In-house XGBoost recommendations. Upgrade for AI on your content."
+                    ? "In-house recommendations, with 2 free AI recommendations and edits included."
                     : tier === "Platinum"
-                      ? "AI recommendations on the projects you select."
+                      ? "Personalised AI recommendations and edits on the projects you select."
                       : tier === "Radiant"
-                        ? "AI agents that create and help you scale content."
-                        : "Two free AI uses, then Silver, Platinum, or Radiant."}
+                        ? "Agents that recommend, edit, and help you scale."
+                        : tier === "Business"
+                          ? "A shared weekly studio for the brand."
+                          : tier === "Business Plus"
+                            ? "The fuller weekly plan for creation and scaling."
+                            : "2 free AI recommendations and edits, then Individual or Business."}
                 </p>
               </div>
               <Link href="/subscriptions">

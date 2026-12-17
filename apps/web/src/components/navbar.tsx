@@ -31,7 +31,6 @@ const marketingLinks = [
   { href: "/#try-score", label: "Try demo" },
   { href: "/#explore", label: "Explore" },
   { href: "/#experience", label: "Experience" },
-  { href: "/trends", label: "Radar" },
   { href: "/subscriptions", label: "Plans" },
 ];
 

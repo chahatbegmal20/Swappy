@@ -34,6 +34,7 @@ import { api } from "@/lib/api";
 import { cn, getSignalTypeColor } from "@/lib/utils";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { AuthGuard } from "@/components/auth-guard";
 import { StudioShell } from "@/components/studio/studio-shell";
 
 function formatCount(n: number): string {
@@ -43,6 +44,14 @@ function formatCount(n: number): string {
 }
 
 export default function TrendDetailPage() {
+  return (
+    <AuthGuard>
+      <TrendDetail />
+    </AuthGuard>
+  );
+}
+
+function TrendDetail() {
   const params = useParams<{ topic: string }>();
   const topic = decodeURIComponent(params.topic);
 

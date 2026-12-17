@@ -1,11 +1,13 @@
 """Studio subscriptions.
 
-The first two Groq calls (create, update, or any other agent use) are free.
-After that the account needs a plan:
+The first two AI recommendations or edits are free.
+After that the account needs a weekly plan:
 
-- silver: in-house XGBoost recommendations, no further Groq calls
-- platinum: AI recommendations on a selected project
-- radiant: AI agents that create and help scale content
+- silver: in-house recommendations, with those 2 free AI uses included
+- platinum: personalised AI recommendations on a selected project
+- radiant: agents that recommend, edit, and help scale
+- studio: business, from the local equivalent of $79/week
+- house: business plus, up to the local equivalent of $159/week
 """
 from __future__ import annotations
 
@@ -16,8 +18,8 @@ from fastapi import HTTPException, status
 from apps.api.models.database import User, utcnow
 
 TRIAL_LIMIT = 2
-PLANS = ("silver", "platinum", "radiant")
-GROQ_PLANS = {"platinum", "radiant"}
+PLANS = ("silver", "platinum", "radiant", "studio", "house")
+GROQ_PLANS = {"platinum", "radiant", "studio", "house"}
 COUNTRY_CODES = {
     "US",
     "ID",
@@ -40,6 +42,8 @@ TIER_LABEL = {
     "silver": "Silver",
     "platinum": "Platinum",
     "radiant": "Radiant",
+    "studio": "Business",
+    "house": "Business Plus",
 }
 
 
@@ -87,14 +91,14 @@ def require_groq_access(user: User, *, project_id: str | None) -> str:
         plan = normalize_plan(user)
         if plan == "silver":
             detail = (
-                "Your 2 free AI uses are finished. Silver keeps the in-house "
-                "XGBoost scorer. Choose Platinum for AI recommendations or "
-                "Radiant for AI agents."
+                "Your 2 free AI recommendations and edits are complete. "
+                "Silver keeps the in-house scorer with you. Choose Platinum, "
+                "Radiant, or a Business plan to keep creating."
             )
         else:
             detail = (
-                "Your 2 free AI uses are finished. Choose Silver, Platinum, "
-                "or Radiant on Subscriptions to continue."
+                "Your 2 free AI recommendations and edits are complete. "
+                "Choose an Individual or Business plan on Subscriptions to continue."
             )
         raise HTTPException(status_code=status.HTTP_402_PAYMENT_REQUIRED, detail=detail)
     if access == "platinum" and not project_id:
@@ -113,7 +117,7 @@ async def set_plan(user: User, *, plan: str, country: str) -> dict[str, Any]:
     if chosen not in PLANS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Plan must be silver, platinum, or radiant.",
+            detail="Plan must be silver, platinum, radiant, studio, or house.",
         )
     code = (country or "").strip().upper()
     if code not in COUNTRY_CODES:

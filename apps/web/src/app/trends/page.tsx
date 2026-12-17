@@ -24,6 +24,7 @@ import {
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { AuthGuard } from "@/components/auth-guard";
 import { StudioShell } from "@/components/studio/studio-shell";
 
 const CATEGORIES = [
@@ -75,6 +76,14 @@ function formatVolume(volume: number) {
 }
 
 export default function TrendsExplorerPage() {
+  return (
+    <AuthGuard>
+      <TrendsExplorer />
+    </AuthGuard>
+  );
+}
+
+function TrendsExplorer() {
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");

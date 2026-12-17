@@ -78,13 +78,13 @@ function AgentsContent() {
   const usageLabel = paid
     ? `${statusQuery.data?.plan || access} · ${remaining ?? "—"} left today`
     : typeof trialsLeft === "number"
-      ? `${trialsLeft} free AI uses left`
-      : "2 free AI uses";
+      ? `${trialsLeft} free AI recommendations and edits left`
+      : "2 free AI recommendations and edits";
 
   return (
     <StudioShell
       title="Agents"
-      subtitle="Create and update with Groq. The first two uses are free, then a plan."
+      subtitle="2 free AI recommendations and edits, then a weekly plan."
       actions={
         <Link
           href="/subscriptions"
@@ -104,11 +104,11 @@ function AgentsContent() {
 
       {locked && (
         <div className="mb-6 rounded-2xl border border-champagne/30 bg-champagne/10 px-4 py-3 text-sm text-pearl">
-          The two free AI uses are finished.{" "}
+          Your 2 free AI recommendations and edits are complete.{" "}
           <Link href="/subscriptions" className="text-champagne underline-offset-2 hover:underline">
-            Choose Silver, Platinum, or Radiant
+            Choose Individual or Business
           </Link>{" "}
-          to keep going. Silver stays on the in-house scorer. Radiant unlocks this agent.
+          to keep recommending and editing.
         </div>
       )}
 

@@ -16,6 +16,8 @@ from apps.api.core.security import (
     create_access_token,
     get_current_user,
     hash_password,
+    open_session,
+    touch_session,
     verify_password,
 )
 from apps.api.models.database import OAuthState, SocialAccount, User, utcnow
@@ -381,8 +383,16 @@ async def register(body: UserRegister):
     )
     await user.insert()
 
+    await open_session(user)
     token = create_access_token({"sub": str(user.id)})
     return TokenResponse(access_token=token, user=UserResponse.from_user(user))
+
+
+@router.post("/session/touch")
+async def session_touch(user: User = Depends(get_current_user)):
+    """Refresh the 1-hour inactivity clock. Ordinary API reads do not."""
+    await touch_session(user)
+    return {"ok": True}
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -413,6 +423,7 @@ async def login(body: UserLogin):
             detail="Incorrect password.",
         )
 
+    await open_session(user)
     token = create_access_token({"sub": str(user.id)})
     return TokenResponse(access_token=token, user=UserResponse.from_user(user))
 
@@ -510,6 +521,7 @@ async def social_callback(
         raw_data=profile.get("raw"),
     )
 
+    await open_session(user)
     jwt_token = create_access_token({"sub": str(user.id)})
 
     callback_base = state_data.get("frontend_base") or _get_frontend_base()
@@ -548,6 +560,7 @@ async def social_login_direct(body: SocialLoginRequest):
         raw_data=profile.get("raw"),
     )
 
+    await open_session(user)
     token = create_access_token({"sub": str(user.id)})
     return TokenResponse(access_token=token, user=UserResponse.from_user(user))
 
@@ -666,6 +679,7 @@ async def phone_verify(body: PhoneVerifyRequest):
         )
         await user.insert()
 
+    await open_session(user)
     token = create_access_token({"sub": str(user.id)})
     return TokenResponse(access_token=token, user=UserResponse.from_user(user))
 

@@ -41,6 +41,8 @@ class User(Document):
     preferred_agent_model: str = "openai/gpt-oss-20b"
     agent_chats_day: Optional[str] = None  # YYYY-MM-DD UTC
     agent_chats_today: int = 0
+    # Last real sign-in or activity ping. Idle API calls do not move this.
+    last_active_at: Optional[datetime] = None
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
