@@ -187,8 +187,9 @@ function DashboardContent() {
         </div>
       </section>
 
-      <div className="mb-8 grid gap-3 sm:grid-cols-3">
+      <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Lane title="Score" body="Upload a draft. Feel the prediction." href="/upload" live />
+        <Lane title="Editor" body="Cut, merge, and add a song to a reel." href="/editor" live />
         <Lane title="Radar" body="What’s heating up before you create." href="/trends" live />
         <Lane title="Agents" body="2 free AI recommendations and edits, then a weekly plan." href="/agents" live />
       </div>

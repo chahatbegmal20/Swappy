@@ -29,8 +29,8 @@ export function HomeCta() {
           Step into the studio.
         </motion.h2>
         <p className="mx-auto mt-4 max-w-lg text-base text-muted-atelier sm:text-lg">
-          Score what you have today. Shape what you&apos;ll create next —
-          intelligence now, agents soon.
+          Score a draft, cut a reel, and add a song in the studio.
+          Two free AI recommendations and edits are included.
         </p>
         <Link
           href={href}

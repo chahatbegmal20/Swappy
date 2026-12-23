@@ -7,6 +7,7 @@ import {
   Upload,
   TrendingUp,
   Sparkles,
+  Scissors,
   Crown,
   Settings,
   type LucideIcon,
@@ -37,6 +38,12 @@ const LANES: {
     label: "Radar",
     hint: "Trends",
     icon: TrendingUp,
+  },
+  {
+    href: "/editor",
+    label: "Editor",
+    hint: "Cut",
+    icon: Scissors,
   },
   {
     href: "/agents",
