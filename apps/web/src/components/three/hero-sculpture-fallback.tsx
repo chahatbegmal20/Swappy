@@ -4,12 +4,12 @@
 export function HeroSculptureFallback({ className }: { className?: string }) {
   return (
     <div className={className} aria-hidden>
-      <div className="relative mx-auto aspect-square w-full max-w-xl">
+      <div className="relative mx-auto mt-[12%] aspect-square w-[72%] max-w-md">
         <div
           className="atelier-breathe absolute inset-[12%] rounded-[42%] opacity-90"
           style={{
             background:
-              "radial-gradient(circle at 30% 25%, #e0d6c8 0%, #c4b8a5 28%, #5b8fa8 62%, #121214 100%)",
+              "radial-gradient(circle at 30% 25%, #c4b8a5 0%, #5b8fa8 46%, #1a1c20 78%, #070708 100%)",
             filter: "blur(0.5px)",
             boxShadow: "0 40px 120px rgba(0,0,0,0.55)",
           }}

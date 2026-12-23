@@ -31,18 +31,16 @@ export function HomeHero() {
       <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-7xl flex-col justify-end px-4 pb-16 pt-28 sm:px-6 sm:pb-20 lg:justify-center lg:px-8 lg:pb-24 lg:pt-24">
         <div className="max-w-xl lg:max-w-2xl">
           <motion.p
-            initial={{ opacity: 0, y: 16 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
             className="font-display text-sm font-medium tracking-[0.28em] text-champagne uppercase sm:text-base"
           >
             Swappy Studio
           </motion.p>
 
           <motion.h1
-            initial={{ opacity: 0, y: 28 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.85, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
             className="font-display mt-5 text-[clamp(2.6rem,7vw,5.25rem)] leading-[0.95] font-semibold tracking-tight text-pearl"
           >
             Your Imagination.
@@ -53,20 +51,17 @@ export function HomeHero() {
           </motion.h1>
 
           <motion.p
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.75, delay: 0.18, ease: [0.22, 1, 0.36, 1] }}
             className="mt-6 max-w-md text-base leading-relaxed text-muted-atelier sm:text-lg"
           >
-            From the first spark of an idea to content that captivates. Discover
-            a new way to create, transform, and bring your vision to life with
-            AI.
+            Swappy Studio is a content creator market app. Score a draft, read
+            trends, then cut, merge, and add a song to a reel or short clip.
           </motion.p>
 
           <motion.div
-            initial={{ opacity: 0, y: 18 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.28, ease: [0.22, 1, 0.36, 1] }}
             className="mt-10 flex flex-wrap items-center gap-3"
           >
             <Link

@@ -62,7 +62,25 @@ function LiquidForm({ reduceMotion }: { reduceMotion: boolean }) {
   );
 }
 
-function Scene({ reduceMotion }: { reduceMotion: boolean }) {
+function Scene({
+  reduceMotion,
+  onReady,
+}: {
+  reduceMotion: boolean;
+  onReady?: () => void;
+}) {
+  const announced = useRef(false);
+
+  const frames = useRef(0);
+
+  useFrame(() => {
+    if (announced.current) return;
+    frames.current += 1;
+    if (frames.current < 3) return;
+    announced.current = true;
+    onReady?.();
+  });
+
   return (
     <>
       <ambientLight intensity={0.45} />
@@ -76,9 +94,11 @@ function Scene({ reduceMotion }: { reduceMotion: boolean }) {
 export function HeroSculpture({
   className,
   reduceMotion = false,
+  onReady,
 }: {
   className?: string;
   reduceMotion?: boolean;
+  onReady?: () => void;
 }) {
   return (
     <div className={className} aria-hidden>
@@ -86,6 +106,7 @@ export function HeroSculpture({
         dpr={[1, 1.25]}
         frameloop={reduceMotion ? "never" : "always"}
         camera={{ position: [0, 0, 4.2], fov: 42 }}
+        style={{ width: "100%", height: "100%", background: "transparent" }}
         gl={{
           antialias: false,
           alpha: true,
@@ -93,9 +114,12 @@ export function HeroSculpture({
           stencil: false,
           depth: true,
         }}
+        onCreated={({ gl }) => {
+          gl.setClearColor(0x000000, 0);
+        }}
       >
         <Suspense fallback={null}>
-          <Scene reduceMotion={reduceMotion} />
+          <Scene reduceMotion={reduceMotion} onReady={onReady} />
         </Suspense>
       </Canvas>
     </div>

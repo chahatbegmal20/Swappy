@@ -20,6 +20,7 @@ const HeroSculpture = dynamic(
 export function HeroCanvas() {
   const hostRef = useRef<HTMLDivElement>(null);
   const [useWebGL, setUseWebGL] = useState(false);
+  const [webglReady, setWebglReady] = useState(false);
 
   useEffect(() => {
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -103,12 +104,24 @@ export function HeroCanvas() {
   }, []);
 
   return (
-    <div ref={hostRef} className="h-full w-full">
+    <div ref={hostRef} className="relative h-full w-full">
+      <HeroSculptureFallback
+        className={`h-full w-full transition-opacity duration-300 ${
+          webglReady ? "opacity-0" : "opacity-100"
+        }`}
+      />
       {useWebGL ? (
-        <HeroSculpture className="h-full w-full" />
-      ) : (
-        <HeroSculptureFallback className="h-full w-full" />
-      )}
+        <div
+          className={`absolute inset-0 transition-opacity duration-300 ${
+            webglReady ? "opacity-100" : "opacity-0"
+          }`}
+        >
+          <HeroSculpture
+            className="h-full w-full"
+            onReady={() => setWebglReady(true)}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
