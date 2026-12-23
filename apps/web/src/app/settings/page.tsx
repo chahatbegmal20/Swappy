@@ -230,7 +230,7 @@ function SettingsContent() {
             <p className="text-sm text-muted-atelier">
               {user?.has_password
                 ? "Change the password used for email sign-in."
-                : "Set a password so you can also sign in with email (useful if you joined via Google, Instagram, X, or phone)."}
+                : "Set a password so you can also sign in with email (useful if you joined via Google, TikTok, or phone)."}
             </p>
             {!user?.email && (
               <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">

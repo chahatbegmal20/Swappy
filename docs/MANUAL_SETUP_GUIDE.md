@@ -82,40 +82,26 @@ If redirect fails with `redirect_uri_mismatch`, the URI in Google Console does n
 
 ---
 
-## 3. Instagram / Meta OAuth
+## 3. TikTok Login Kit
 
-Buttons show **SETUP NEEDED** until real credentials are set.
+Buttons show **SETUP NEEDED** until real credentials are set. TikTok web login only accepts an HTTPS redirect URI, so `http://127.0.0.1:8000` cannot be registered.
 
-1. Create an app at [Meta for Developers](https://developers.facebook.com/)
-2. Add **Instagram** product / Instagram Login (Business) as required by Meta’s current flow
-3. Set the redirect URI to:
-   - `http://127.0.0.1:8000/api/v1/auth/social/instagram/callback`
-4. Put values in `.env` (no `your-*` placeholders):
+1. Open [TikTok for Developers](https://developers.tiktok.com/) and open the app
+2. Add the **Login Kit** product
+3. Turn on the **user.info.basic** scope
+4. Register this redirect URI, using the public HTTPS API address:
+   - `https://<your-api-host>/api/v1/auth/social/tiktok/callback`
+5. While the app is in sandbox, add the TikTok account you will sign in with as a test user
+6. Copy the client key and client secret into the API environment. Do not put them in the web app or in git:
    ```env
-   INSTAGRAM_CLIENT_ID=...
-   INSTAGRAM_CLIENT_SECRET=...
+   TIKTOK_CLIENT_KEY=...
+   TIKTOK_CLIENT_SECRET=...
    ```
-5. Restart the API and confirm `/api/v1/auth/social/providers` shows `"instagram": { "configured": true }`
-6. Meta apps often require Business verification / test users — complete that in the Meta dashboard
+7. Set `BACKEND_URL` to that same HTTPS API address, restart the API, and confirm `/api/v1/auth/social/providers` shows `"tiktok": { "configured": true }`
 
 ---
 
-## 4. Twitter / X OAuth
-
-1. Create a project/app at [X Developer Portal](https://developer.x.com/)
-2. Enable **OAuth 2.0** with PKCE
-3. Callback URL:
-   - `http://127.0.0.1:8000/api/v1/auth/social/twitter/callback`
-4. Set in `.env`:
-   ```env
-   TWITTER_CLIENT_ID=...
-   TWITTER_CLIENT_SECRET=...
-   ```
-5. Restart and verify providers endpoint shows Twitter as configured
-
----
-
-## 5. Phone OTP (production SMS)
+## 4. Phone OTP (production SMS)
 
 Locally, OTP is returned in the UI as **Dev mode OTP** and logged in the API console — no SMS is sent.
 
@@ -128,7 +114,7 @@ To send real SMS you must:
 
 ---
 
-## 6. Docker / MinIO / Redis (optional)
+## 5. Docker / MinIO / Redis (optional)
 
 Local app works without Docker (Atlas + mock uploads). For real local object storage / Redis:
 
@@ -141,17 +127,17 @@ Staging/production must use R2 or S3 — mock uploads are development-only. Full
 
 ---
 
-## 7. Secrets & production hygiene
+## 6. Secrets & production hygiene
 
 - [ ] Rotate `JWT_SECRET` before any public deploy
 - [ ] Do not commit `.env` (keep using `.env.example` as the template)
 - [ ] Restrict MongoDB Network Access to your IPs
-- [ ] Rotate Google / Instagram / Twitter secrets if they were ever shared
+- [ ] Rotate Google and TikTok secrets if they were ever shared
 - [ ] Set `FRONTEND_URL` / `BACKEND_URL` to your real HTTPS domains and update OAuth redirect URIs to match
 
 ---
 
-## 8. Recommended new-user walkthrough (you in the browser)
+## 7. Recommended new-user walkthrough (you in the browser)
 
 Do this once Google redirect URI is correct:
 
@@ -189,8 +175,7 @@ Expected when only Google is set up:
       "authorize_url": "/api/v1/auth/social/google/authorize",
       "redirect_uri": "http://127.0.0.1:8000/api/v1/auth/social/google/callback"
     },
-    "instagram": { "configured": false },
-    "twitter": { "configured": false }
+    "tiktok": { "configured": false }
   }
 }
 ```

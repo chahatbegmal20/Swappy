@@ -28,7 +28,7 @@ class SetPasswordRequest(BaseModel):
 
 
 class SocialLoginRequest(BaseModel):
-    provider: str = Field(description="google | instagram | twitter")
+    provider: str = Field(description="google | tiktok")
     token: str = Field(description="OAuth ID token or access token from the provider")
 
 

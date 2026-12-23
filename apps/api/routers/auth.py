@@ -1,5 +1,4 @@
-﻿import hashlib
-import logging
+﻿import logging
 import os
 import secrets
 import time
@@ -72,22 +71,13 @@ def _get_oauth_providers() -> dict[str, dict]:
             "client_id": settings.GOOGLE_CLIENT_ID,
             "client_secret": settings.GOOGLE_CLIENT_SECRET,
         },
-        "instagram": {
-            "authorize_url": "https://www.instagram.com/oauth/authorize",
-            "token_url": "https://api.instagram.com/oauth/access_token",
-            "userinfo_url": "https://graph.instagram.com/me",
-            "scopes": "instagram_business_basic",
-            "client_id": settings.INSTAGRAM_CLIENT_ID,
-            "client_secret": settings.INSTAGRAM_CLIENT_SECRET,
-        },
-        "twitter": {
-            "authorize_url": "https://twitter.com/i/oauth2/authorize",
-            "token_url": "https://api.x.com/2/oauth2/token",
-            "userinfo_url": "https://api.x.com/2/users/me",
-            "scopes": "tweet.read users.read offline.access",
-            "client_id": settings.TWITTER_CLIENT_ID,
-            "client_secret": settings.TWITTER_CLIENT_SECRET,
-            "pkce": True,
+        "tiktok": {
+            "authorize_url": "https://www.tiktok.com/v2/auth/authorize/",
+            "token_url": "https://open.tiktokapis.com/v2/oauth/token/",
+            "userinfo_url": "https://open.tiktokapis.com/v2/user/info/",
+            "scopes": "user.info.basic",
+            "client_id": settings.TIKTOK_CLIENT_KEY,
+            "client_secret": settings.TIKTOK_CLIENT_SECRET,
         },
     }
 
@@ -179,12 +169,6 @@ async def _pop_oauth_state(state: str) -> Optional[dict]:
     return out
 
 
-def _make_code_challenge(verifier: str) -> str:
-    digest = hashlib.sha256(verifier.encode("ascii")).digest()
-    import base64
-    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
-
-
 async def _find_or_create_social_user(
     provider: str,
     provider_user_id: str,
@@ -247,37 +231,40 @@ async def _exchange_code_for_profile(
     cfg = _get_oauth_providers()[provider]
     redirect_uri = state_data.get("redirect_uri") or _get_redirect_uri(provider, request=request)
 
-    token_data: dict = {
-        "grant_type": "authorization_code",
-        "code": code,
-        "redirect_uri": redirect_uri,
-        "client_id": cfg["client_id"],
-        "client_secret": cfg["client_secret"],
-    }
-
-    headers: dict = {}
-
-    if provider == "twitter":
-        token_data["code_verifier"] = state_data.get("code_verifier", "")
-        del token_data["client_secret"]
-        import base64
-        creds = base64.b64encode(
-            f"{cfg['client_id']}:{cfg['client_secret']}".encode()
-        ).decode()
-        headers["Authorization"] = f"Basic {creds}"
+    if provider == "tiktok":
+        token_data: dict = {
+            "client_key": cfg["client_id"],
+            "client_secret": cfg["client_secret"],
+            "code": code,
+            "grant_type": "authorization_code",
+            "redirect_uri": redirect_uri,
+        }
+    else:
+        token_data = {
+            "grant_type": "authorization_code",
+            "code": code,
+            "redirect_uri": redirect_uri,
+            "client_id": cfg["client_id"],
+            "client_secret": cfg["client_secret"],
+        }
 
     async with httpx.AsyncClient(timeout=15) as client:
-        if provider == "instagram":
-            resp = await client.post(cfg["token_url"], data=token_data)
-        else:
-            headers["Content-Type"] = "application/x-www-form-urlencoded"
-            resp = await client.post(cfg["token_url"], data=token_data, headers=headers)
+        resp = await client.post(
+            cfg["token_url"],
+            data=token_data,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
 
     if resp.status_code != 200:
         logger.error("Token exchange failed for %s: %s %s", provider, resp.status_code, resp.text)
         raise HTTPException(status_code=401, detail=f"Token exchange failed with {provider}")
 
     tokens = resp.json()
+    # TikTok can return HTTP 200 with an error body and no access token.
+    if tokens.get("error") and not tokens.get("access_token"):
+        logger.error("Token exchange failed for %s: %s", provider, tokens.get("error"))
+        raise HTTPException(status_code=401, detail=f"Token exchange failed with {provider}")
+
     access_token = tokens.get("access_token")
     refresh_token = tokens.get("refresh_token")
     id_token = tokens.get("id_token")
@@ -301,52 +288,30 @@ async def _exchange_code_for_profile(
             "raw": profile,
         }
 
-    if provider == "instagram":
-        user_id = tokens.get("user_id", "")
+    if provider == "tiktok":
+        profile: dict = {}
         async with httpx.AsyncClient(timeout=10) as client:
             resp = await client.get(
                 cfg["userinfo_url"],
-                params={"fields": "id,username", "access_token": access_token},
-            )
-        if resp.status_code == 200:
-            profile = resp.json()
-            return {
-                "provider_user_id": str(profile.get("id", user_id)),
-                "email": None,
-                "name": profile.get("username", "Instagram User"),
-                "avatar": None,
-                "access_token": access_token,
-                "refresh_token": refresh_token,
-                "raw": profile,
-            }
-        return {
-            "provider_user_id": str(user_id),
-            "email": None,
-            "name": "Instagram User",
-            "avatar": None,
-            "access_token": access_token,
-            "refresh_token": refresh_token,
-            "raw": tokens,
-        }
-
-    if provider == "twitter":
-        async with httpx.AsyncClient(timeout=10) as client:
-            resp = await client.get(
-                cfg["userinfo_url"],
-                params={"user.fields": "id,name,username,profile_image_url"},
+                params={"fields": "open_id,union_id,avatar_url,display_name"},
                 headers={"Authorization": f"Bearer {access_token}"},
             )
-        if resp.status_code != 200:
-            raise HTTPException(status_code=401, detail="Failed to fetch Twitter profile")
-        data = resp.json().get("data", {})
+        if resp.status_code == 200:
+            body = resp.json()
+            error = body.get("error") or {}
+            if not error or error.get("code") in (None, "", "ok"):
+                profile = (body.get("data") or {}).get("user") or {}
+        provider_user_id = str(profile.get("open_id") or tokens.get("open_id") or "")
+        if not provider_user_id:
+            raise HTTPException(status_code=401, detail="Failed to fetch TikTok profile")
         return {
-            "provider_user_id": str(data["id"]),
+            "provider_user_id": provider_user_id,
             "email": None,
-            "name": data.get("name", data.get("username", "Twitter User")),
-            "avatar": data.get("profile_image_url"),
+            "name": profile.get("display_name") or "TikTok User",
+            "avatar": profile.get("avatar_url"),
             "access_token": access_token,
             "refresh_token": refresh_token,
-            "raw": data,
+            "raw": profile or {"open_id": provider_user_id},
         }
 
     raise HTTPException(status_code=400, detail=f"Unknown provider: {provider}")
@@ -406,7 +371,7 @@ async def login(body: UserLogin):
         )
 
     # Social-only account: it has never had a password. Tell the user *why*,
-    # so they know to click the Google/Instagram/Twitter button instead of guessing.
+    # so they know to click the Google or TikTok button instead of guessing.
     if not user.hashed_password:
         provider = (user.auth_provider or "social").capitalize()
         raise HTTPException(
@@ -444,16 +409,24 @@ async def social_authorize(provider: str, request: Request):
         _is_oauth_credential_configured(cfg.get("client_id"))
         and _is_oauth_credential_configured(cfg.get("client_secret"))
     ):
+        if provider == "tiktok":
+            missing = "Set TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET in your .env file."
+        else:
+            missing = (
+                f"Set {provider.upper()}_CLIENT_ID and {provider.upper()}_CLIENT_SECRET in your .env file."
+            )
         raise HTTPException(
             status_code=400,
-            detail=(
-                f"{provider} OAuth is not configured. "
-                f"Set {provider.upper()}_CLIENT_ID and {provider.upper()}_CLIENT_SECRET in your .env file."
-            ),
+            detail=f"{provider} OAuth is not configured. {missing}",
         )
 
     state = secrets.token_urlsafe(32)
     redirect_uri = _get_redirect_uri(provider, request=request)
+    if provider == "tiktok" and not redirect_uri.startswith("https://"):
+        return _frontend_oauth_error(
+            "TikTok login needs an HTTPS callback. Set BACKEND_URL to the public HTTPS API address, then register that callback in TikTok."
+        )
+
     state_data: dict = {
         "provider": provider,
         "created_at": time.time(),
@@ -461,24 +434,26 @@ async def social_authorize(provider: str, request: Request):
         "frontend_base": _get_frontend_base(),
     }
 
-    params: dict = {
-        "client_id": cfg["client_id"],
-        "redirect_uri": redirect_uri,
-        "response_type": "code",
-        "scope": cfg["scopes"],
-        "state": state,
-    }
+    if provider == "tiktok":
+        params: dict = {
+            "client_key": cfg["client_id"],
+            "redirect_uri": redirect_uri,
+            "response_type": "code",
+            "scope": cfg["scopes"],
+            "state": state,
+        }
+    else:
+        params = {
+            "client_id": cfg["client_id"],
+            "redirect_uri": redirect_uri,
+            "response_type": "code",
+            "scope": cfg["scopes"],
+            "state": state,
+        }
 
     if provider == "google":
         params["access_type"] = "offline"
         params["prompt"] = "consent"
-
-    if cfg.get("pkce"):
-        code_verifier = secrets.token_urlsafe(64)
-        code_challenge = _make_code_challenge(code_verifier)
-        params["code_challenge"] = code_challenge
-        params["code_challenge_method"] = "S256"
-        state_data["code_verifier"] = code_verifier
 
     await _save_oauth_state(state, state_data)
 
@@ -486,11 +461,23 @@ async def social_authorize(provider: str, request: Request):
     return RedirectResponse(url=auth_url, status_code=302)
 
 
+def _frontend_oauth_error(message: str, frontend_base: Optional[str] = None) -> RedirectResponse:
+    base = (frontend_base or _get_frontend_base()).rstrip("/")
+    if not base.startswith("http"):
+        base = _get_frontend_base()
+    return RedirectResponse(
+        url=f"{base}/auth/callback?error={urllib.parse.quote(message)}",
+        status_code=302,
+    )
+
+
 @router.get("/social/{provider}/callback")
 async def social_callback(
     provider: str,
-    code: str = Query(...),
-    state: str = Query(...),
+    code: Optional[str] = Query(None),
+    state: Optional[str] = Query(None),
+    error: Optional[str] = Query(None),
+    error_description: Optional[str] = Query(None),
     request: Request = None,
 ):
     """
@@ -498,12 +485,15 @@ async def social_callback(
     Exchange the code for tokens, fetch profile, create/find user, issue Swappy JWT.
     Redirect back to frontend with token in URL fragment.
     """
+    if error:
+        return _frontend_oauth_error(error_description or error)
+
+    if not state or not code:
+        return _frontend_oauth_error("Sign-in was cancelled or the provider did not return a code.")
+
     state_data = await _pop_oauth_state(state)
     if not state_data:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid or expired OAuth state. Close this tab and try Sign in with Google again.",
-        )
+        return _frontend_oauth_error("Invalid or expired sign-in. Close this tab and try again.")
 
     if state_data.get("provider") and state_data["provider"] != provider:
         raise HTTPException(status_code=400, detail="OAuth provider mismatch")
