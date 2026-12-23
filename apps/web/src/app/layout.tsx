@@ -43,6 +43,13 @@ export const metadata: Metadata = {
   creator: "Swappy Studio",
   publisher: "Swappy Studio",
   applicationName: SITE_NAME,
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.png", type: "image/png", sizes: "512x512" },
+    ],
+    apple: [{ url: "/icon.png", sizes: "512x512" }],
+  },
   alternates: {
     canonical: "/",
   },
@@ -77,11 +84,12 @@ const softwareJsonLd = {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   name: SITE_NAME,
-  alternateName: ["Swappy", "Swappy AI", "Swappy Creator Studio"],
+  alternateName: ["Swappy", "swappystudio", "Swappy Studio app"],
   applicationCategory: "BusinessApplication",
-  applicationSubCategory: "Creator Analytics",
+  applicationSubCategory: "Creator market app",
   operatingSystem: "Web",
   url: siteUrl,
+  image: `${siteUrl}/icon.png`,
   description: DEFAULT_DESCRIPTION,
   offers: {
     "@type": "Offer",
@@ -92,10 +100,20 @@ const softwareJsonLd = {
     "Creator market intelligence",
     "Virality prediction",
     "Trend tracking",
-    "Multimodal content analysis",
-    "AI creative agents (coming soon)",
+    "Reel and short video editor",
+    "Cut, merge, and add songs",
   ],
   keywords: DEFAULT_KEYWORDS.join(", "),
+};
+
+const organizationJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: SITE_NAME,
+  alternateName: ["Swappy", "swappystudio"],
+  url: siteUrl,
+  logo: `${siteUrl}/icon.png`,
+  description: DEFAULT_DESCRIPTION,
 };
 
 const faqJsonLd = {
@@ -107,7 +125,7 @@ const faqJsonLd = {
       name: "What is Swappy Studio?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Swappy Studio is an AI creative platform for creators: score and time content with market intelligence today, with AI agents for generation and editing coming next.",
+        text: "Swappy Studio is a content creator market app at swappystudio.com. Creators score drafts, read trends, and edit reels.",
       },
     },
     {
@@ -115,15 +133,15 @@ const faqJsonLd = {
       name: "What can I use in Swappy today?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "You can upload drafts, get predictive scores, explore trends, and manage projects in the creator studio workspace.",
+        text: "You can upload drafts, get predictive scores, explore trends, and cut, merge, and add songs to short videos in the editor.",
       },
     },
     {
       "@type": "Question",
-      name: "Are AI creative agents available now?",
+      name: "Can I edit reels and short clips in Swappy?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Agent-powered generation and MCP editing are in development. The live product currently focuses on creator market intelligence and scoring.",
+        text: "Yes. After you sign in, the editor lets you cut clips, merge them, add a song, and download a reel or short video.",
       },
     },
   ],
@@ -141,6 +159,10 @@ export default function RootLayout({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareJsonLd) }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
         />
         <script
           type="application/ld+json"

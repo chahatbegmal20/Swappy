@@ -3,15 +3,17 @@ import { HomePage } from "@/components/marketing/home-page";
 import { DEFAULT_DESCRIPTION, SITE_NAME } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: `${SITE_NAME} — AI Creative Studio & Creator Intelligence`,
+  title: `${SITE_NAME} — content creator market app and reel editor`,
   description: DEFAULT_DESCRIPTION,
   keywords: [
     "Swappy Studio",
-    "AI creative studio",
+    "Swappy",
+    "swappystudio",
+    "creator market app",
+    "reel editor",
+    "short video editor",
     "creator market intelligence",
-    "AI content agents",
     "virality prediction",
-    "YouTube TikTok analytics AI",
   ],
   alternates: { canonical: "/" },
 };
