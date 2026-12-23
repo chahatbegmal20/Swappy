@@ -19,6 +19,12 @@ export function HomeFooter() {
         <Link href="/auth/register" className="hover:text-pearl">
           Start free
         </Link>
+        <Link href="/terms" className="hover:text-pearl">
+          Terms
+        </Link>
+        <Link href="/privacy" className="hover:text-pearl">
+          Privacy
+        </Link>
       </p>
       <p className="mt-8 text-xs text-muted-atelier/80">
         © {new Date().getFullYear()} Swappy Studio. All rights reserved.
