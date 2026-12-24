@@ -18,17 +18,17 @@ export const STATUS_LABEL: Record<CapabilityStatus, string> = {
 export const CAPABILITIES: Capability[] = [
   {
     id: "intelligence",
-    title: "Creator market intelligence",
+    title: "AI draft scores",
     description:
-      "Score drafts for virality, audience fit, trend alignment, and launch timing before you publish.",
+      "Score a draft for hook strength, audience fit, trend match, and timing before you publish.",
     status: "available",
     href: "/upload",
   },
   {
     id: "trends",
-    title: "Live trend radar",
+    title: "Trend check",
     description:
-      "Track emerging topics across platforms so your next piece rides demand, not noise.",
+      "See rising topics so the next post matches what people already care about.",
     status: "available",
     href: "/trends",
   },
@@ -50,30 +50,34 @@ export const CAPABILITIES: Capability[] = [
   },
   {
     id: "agents",
-    title: "AI creative agents",
+    title: "AI recommendations and edits",
     description:
-      "Agent workflows for strategy, scripting, visuals, and edits — wired through MCP and model tooling.",
-    status: "coming_soon",
+      "Ask AI for a hook, caption, script, or the next change to a draft.",
+    status: "available",
+    href: "/agents",
   },
   {
-    id: "generate",
-    title: "AI content generation",
+    id: "editor",
+    title: "Reel editor",
     description:
-      "Generate and refine assets inside Swappy with models you control, not a black box demo.",
-    status: "coming_soon",
+      "Cut clips, join them, add a song, and download a short video.",
+    status: "available",
+    href: "/editor",
   },
   {
     id: "mcp-edit",
-    title: "MCP-powered content editing",
+    title: "Guided editing",
     description:
-      "Update drafts through connected tools and agent loops without leaving the studio.",
-    status: "in_development",
+      "Use the score and AI notes to decide what to change before you publish.",
+    status: "available",
+    href: "/editor",
   },
   {
     id: "campaigns",
-    title: "Brand campaign automation",
+    title: "Plan the next posts",
     description:
-      "Repurpose one idea across formats and channels with agent-assisted pipelines.",
-    status: "coming_soon",
+      "Use trends and AI notes to choose the next topic and format.",
+    status: "available",
+    href: "/trends",
   },
 ];

@@ -1,6 +1,6 @@
-# Swappy — Creator Market Intelligence Platform
+# Swappy Studio — AI app for content creators
 
-AI-powered market intelligence that helps content creators predict trends, analyze competition, and maximize content impact before publishing. Upload your content drafts — video, audio, thumbnails, or text — and receive predictive scores, explainable insights, and actionable recommendations powered by machine learning.
+Swappy Studio is an AI-driven application for content creators. AI is already in the product: score a draft, get recommendations and edits, check trends, and cut a reel. Upload a video, audio clip, thumbnail, or script, then use the score and notes before you publish.
 
 ## Features
 

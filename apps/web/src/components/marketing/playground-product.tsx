@@ -49,15 +49,14 @@ export function PlaygroundProduct() {
     <article className="grid items-center gap-10 lg:grid-cols-2">
       <div>
         <span className="text-xs tracking-[0.2em] text-champagne uppercase">
-          Concept preview · Playable
+          Sample visual
         </span>
         <h3 className="font-display mt-3 text-2xl font-semibold text-pearl sm:text-3xl">
-          Make every product a statement.
+          Preview a before and after look.
         </h3>
         <p className="mt-3 text-sm leading-relaxed text-muted-atelier sm:text-base">
-          Drag over the stage, morph the environment, dial the light, and wipe
-          before → after. Generation agents will drive this for real later —
-          right now it&apos;s pure feel.
+          Drag the stage, change the light, and wipe between two looks. This is
+          a sample only. Your real drafts are scored and edited after you sign in.
         </p>
 
         <div className="mt-6 flex flex-wrap gap-2">

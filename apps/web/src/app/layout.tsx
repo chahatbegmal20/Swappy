@@ -86,7 +86,7 @@ const softwareJsonLd = {
   name: SITE_NAME,
   alternateName: ["Swappy", "swappystudio", "Swappy Studio app"],
   applicationCategory: "BusinessApplication",
-  applicationSubCategory: "Creator market app",
+  applicationSubCategory: "AI app for content creators",
   operatingSystem: "Web",
   url: siteUrl,
   image: `${siteUrl}/icon.png`,
@@ -97,8 +97,8 @@ const softwareJsonLd = {
     priceCurrency: "USD",
   },
   featureList: [
-    "Creator market intelligence",
-    "Virality prediction",
+    "AI draft scores",
+    "AI recommendations and edits",
     "Trend tracking",
     "Reel and short video editor",
     "Cut, merge, and add songs",
@@ -125,15 +125,15 @@ const faqJsonLd = {
       name: "What is Swappy Studio?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Swappy Studio is a content creator market app at swappystudio.com. Creators score drafts, read trends, and edit reels.",
+        text: "Swappy Studio is an AI app for content creators at swappystudio.com. It scores drafts, suggests edits, tracks trends, and helps you finish a reel.",
       },
     },
     {
       "@type": "Question",
-      name: "What can I use in Swappy today?",
+      name: "What can I do in Swappy Studio?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "You can upload drafts, get predictive scores, explore trends, and cut, merge, and add songs to short videos in the editor.",
+        text: "You can upload a draft, get an AI score, ask for recommendations and edits, check trends, and cut a reel.",
       },
     },
     {

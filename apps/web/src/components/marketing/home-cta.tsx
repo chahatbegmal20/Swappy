@@ -26,17 +26,17 @@ export function HomeCta() {
           transition={{ duration: 0.6 }}
           className="font-display text-3xl font-semibold tracking-tight text-pearl sm:text-5xl"
         >
-          Step into the studio.
+          Create a free account and score your first draft.
         </motion.h2>
         <p className="mx-auto mt-4 max-w-lg text-base text-muted-atelier sm:text-lg">
-          Score a draft, cut a reel, and add a song in the studio.
+          Upload a post, read the AI score, then edit the reel.
           Two free AI recommendations and edits are included.
         </p>
         <Link
           href={href}
           className="cta-primary mt-10 inline-flex items-center gap-2 rounded-xl px-8 py-3.5 text-sm font-semibold"
         >
-          Enter the Studio
+          {isAuthenticated ? "Open the app" : "Start free"}
           <ArrowRight className="h-4 w-4" />
         </Link>
       </div>

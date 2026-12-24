@@ -14,14 +14,14 @@ export function HomeExplore() {
       <div className="relative mx-auto max-w-7xl">
         <div className="max-w-2xl">
           <p className="font-display text-xs tracking-[0.28em] text-champagne uppercase">
-            Explore what&apos;s possible
+            What you can do
           </p>
           <h2 className="font-display mt-4 text-3xl font-semibold tracking-tight text-pearl sm:text-5xl">
-            Don&apos;t just read it. Play with it.
+            Score, edit, and plan with AI.
           </h2>
           <p className="mt-4 text-base leading-relaxed text-muted-atelier sm:text-lg">
-            Drag, scrub, pulse, and click through living demos — so you feel
-            Swappy Studio before you sign in. Concept pieces stay clearly labeled.
+            These samples show the idea. The real tools open after you sign in:
+            score a draft, cut a reel, and ask the AI for the next change.
           </p>
         </div>
 

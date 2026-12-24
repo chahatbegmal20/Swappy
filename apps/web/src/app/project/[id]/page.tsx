@@ -184,7 +184,7 @@ function ProjectScorecardContent() {
   return (
     <StudioShell
       title={project?.name || "Project"}
-      subtitle="Score detail · refine, re-analyze, and prepare the next cut."
+      subtitle="Read the AI score, then decide what to change before you publish."
       actions={
         <>
           <Link
@@ -192,7 +192,7 @@ function ProjectScorecardContent() {
             className="inline-flex items-center gap-1 rounded-xl border border-atelier px-3 py-2 text-sm text-muted-atelier transition-colors hover:text-pearl"
           >
             <ArrowLeft className="h-4 w-4" />
-            Command
+            Home
           </Link>
           {score && (
             <Button
@@ -286,7 +286,7 @@ function ProjectScorecardContent() {
               <Card className="border-atelier bg-surface">
                 <h2 className="text-lg font-semibold text-pearl">Latest edit</h2>
                 <p className="mt-1 text-sm text-muted-atelier">
-                  The newest rewrite from Agents, in one download.
+                  The newest AI rewrite, in one download.
                 </p>
                 {project?.latest_edit ? (
                   <>
@@ -309,7 +309,7 @@ function ProjectScorecardContent() {
                   </>
                 ) : (
                   <p className="mt-4 text-sm text-muted-atelier">
-                    Ask Agents for an edit on this project and it will land here.
+                    Ask AI for an edit on this project and it will land here.
                   </p>
                 )}
               </Card>
@@ -650,13 +650,13 @@ function ProjectScorecardContent() {
               <Card className="border-atelier bg-surface">
                 <div className="flex flex-col items-center gap-4 py-16">
                   <BarChart3 className="h-12 w-12 text-muted-atelier" />
-                  <h3 className="text-lg font-semibold text-muted-atelier">No Score Yet</h3>
+                  <h3 className="text-lg font-semibold text-muted-atelier">No score yet</h3>
                   <p className="text-sm text-muted-atelier">
-                    Upload your content and run an analysis to get your scorecard.
+                    Upload a draft, then score it to see what to change before you publish.
                   </p>
                   <Button onClick={() => analyzeMutation.mutate()} loading={analyzeMutation.isPending}>
                     <RefreshCw className="h-4 w-4" />
-                    Analyze Now
+                    Score this draft
                   </Button>
                 </div>
               </Card>

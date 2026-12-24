@@ -20,19 +20,19 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const appLinks = [
-  { href: "/dashboard", label: "Command", icon: BarChart3 },
+  { href: "/dashboard", label: "Home", icon: BarChart3 },
   { href: "/upload", label: "Score", icon: Upload },
-  { href: "/trends", label: "Radar", icon: TrendingUp },
+  { href: "/trends", label: "Trends", icon: TrendingUp },
   { href: "/editor", label: "Editor", icon: Scissors },
-  { href: "/agents", label: "Agents", icon: Sparkles },
+  { href: "/agents", label: "AI help", icon: Sparkles },
   { href: "/subscriptions", label: "Plans", icon: Crown },
-  { href: "/settings", label: "Atelier", icon: User },
+  { href: "/settings", label: "Settings", icon: User },
 ];
 
 const marketingLinks = [
-  { href: "/#try-score", label: "Try demo" },
-  { href: "/#explore", label: "Explore" },
-  { href: "/#experience", label: "Experience" },
+  { href: "/#how-it-works", label: "How it works" },
+  { href: "/#try-score", label: "Try a score" },
+  { href: "/#experience", label: "Tools" },
   { href: "/subscriptions", label: "Plans" },
 ];
 
@@ -128,7 +128,7 @@ export function Navbar() {
                 href="/auth/register"
                 className="cta-primary rounded-xl px-4 py-2 text-sm font-semibold"
               >
-                Enter Studio
+                Start free
               </Link>
             </>
           )}
@@ -214,7 +214,7 @@ export function Navbar() {
                   onClick={() => setMobileOpen(false)}
                   className="cta-primary rounded-xl px-3 py-2.5 text-center text-sm font-semibold"
                 >
-                  Enter Studio
+                  Start free
                 </Link>
               </>
             )}

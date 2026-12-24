@@ -35,28 +35,27 @@ export function HomeHero() {
             animate={{ opacity: 1, y: 0 }}
             className="font-display text-sm font-medium tracking-[0.28em] text-champagne uppercase sm:text-base"
           >
-            Swappy Studio
+            AI app for content creators
           </motion.p>
 
           <motion.h1
             initial={false}
             animate={{ opacity: 1, y: 0 }}
-            className="font-display mt-5 text-[clamp(2.6rem,7vw,5.25rem)] leading-[0.95] font-semibold tracking-tight text-pearl"
+            className="font-display mt-5 text-[clamp(2.4rem,6vw,4.6rem)] leading-[0.98] font-semibold tracking-tight text-pearl"
           >
-            Your Imagination.
+            Know if a post will work
             <br />
-            Our Intelligence.
-            <br />
-            <span className="gradient-text">Infinite Possibilities.</span>
+            <span className="gradient-text">before you publish it.</span>
           </motion.h1>
 
           <motion.p
             initial={false}
             animate={{ opacity: 1, y: 0 }}
-            className="mt-6 max-w-md text-base leading-relaxed text-muted-atelier sm:text-lg"
+            className="mt-6 max-w-lg text-base leading-relaxed text-muted-atelier sm:text-lg"
           >
-            Swappy Studio is a content creator market app. Score a draft, read
-            trends, then cut, merge, and add a song to a reel or short clip.
+            Swappy Studio uses AI to score your draft, suggest the next edit,
+            check trends, and help you cut a reel. Upload a video or script,
+            read the score, then improve the post.
           </motion.p>
 
           <motion.div
@@ -68,14 +67,14 @@ export function HomeHero() {
               href={studioHref}
               className="cta-primary inline-flex items-center gap-2 rounded-xl px-7 py-3.5 text-sm font-semibold tracking-wide"
             >
-              Enter the Studio
+              {isAuthenticated ? "Open the app" : "Start free"}
               <ArrowRight className="h-4 w-4" />
             </Link>
             <a
-              href="#try-score"
+              href="#how-it-works"
               className="cta-ghost inline-flex items-center gap-2 rounded-xl px-7 py-3.5 text-sm font-medium tracking-wide"
             >
-              Play with a demo
+              See how it works
             </a>
           </motion.div>
         </div>

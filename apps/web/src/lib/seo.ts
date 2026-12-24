@@ -15,23 +15,23 @@ export function getSiteUrl(): string {
 }
 
 export const SITE_NAME = "Swappy Studio";
-export const SITE_TAGLINE = "content creator market app and reel editor";
+export const SITE_TAGLINE = "AI app for content creators";
 
 export const DEFAULT_DESCRIPTION =
-  "Swappy Studio is a content creator market app at swappystudio.com. " +
-  "Score drafts, read trends, and edit reels: cut, merge, and add songs to short videos.";
+  "Swappy Studio is an AI app for content creators at swappystudio.com. " +
+  "Score a draft, get AI recommendations, check trends, and edit a reel.";
 
 export const DEFAULT_KEYWORDS = [
   "Swappy Studio",
   "Swappy",
   "swappystudio",
   "swappystudio.com",
-  "content creator market app",
-  "creator market app",
+  "AI app for content creators",
+  "AI for content creators",
   "reel editor",
   "short video editor",
   "Swappy AI",
-  "creator market intelligence",
-  "AI for content creators",
+  "score a draft before posting",
+  "content creator AI",
   "virality prediction tool",
 ];

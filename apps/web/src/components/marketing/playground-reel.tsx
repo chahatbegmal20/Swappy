@@ -72,14 +72,14 @@ export function PlaygroundReel() {
     >
       <div>
         <span className="text-xs tracking-[0.2em] text-champagne uppercase">
-          Concept preview · Playable
+          Sample reel
         </span>
         <h3 className="font-display mt-3 text-2xl font-semibold text-pearl sm:text-3xl">
-          From moments to motion.
+          See how a short video is paced.
         </h3>
         <p className="mt-3 text-sm leading-relaxed text-muted-atelier sm:text-base">
-          Hit play, scrub the timeline, swap caption languages. A toy reel so
-          you can feel short-form pacing before agents generate the real cut.
+          Play the sample, scrub the timeline, and switch caption styles. After
+          you sign in, the editor lets you cut your own clips, join them, and add a song.
         </p>
         <div className="mt-6 flex flex-wrap gap-2">
           {STYLES.map((item) => (

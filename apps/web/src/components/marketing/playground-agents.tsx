@@ -7,32 +7,32 @@ const NODES = [
   {
     id: "idea",
     title: "Idea",
-    blurb: "Capture the spark — audience, promise, platform.",
+    blurb: "Start with the idea: who it is for, and what the post promises.",
   },
   {
     id: "strategy",
     title: "Strategy",
-    blurb: "Creative Strategist agent shapes angle and hooks.",
+    blurb: "AI helps choose the angle and the opening hook.",
   },
   {
     id: "script",
     title: "Script",
-    blurb: "Scriptwriter drafts beats, CTAs, and pacing.",
+    blurb: "AI can draft the beats, call to action, and pacing.",
   },
   {
     id: "visuals",
     title: "Visuals",
-    blurb: "Visual Director proposes frames and brand metal.",
+    blurb: "AI can suggest frames, captions, and the look of the post.",
   },
   {
     id: "edit",
     title: "Edit",
-    blurb: "Editor + MCP tools refine cuts and captions.",
+    blurb: "Use the editor to cut the clip, then ask AI what to change next.",
   },
   {
     id: "publish",
     title: "Publish",
-    blurb: "Optimizer times the drop with market intelligence.",
+    blurb: "Check trends and timing before you publish.",
   },
 ];
 
@@ -65,14 +65,14 @@ export function PlaygroundAgents() {
     <article ref={rootRef}>
       <div className="max-w-2xl">
         <span className="text-xs tracking-[0.2em] text-champagne uppercase">
-          Coming soon · Playable map
+          AI workflow
         </span>
         <h3 className="font-display mt-3 text-2xl font-semibold text-pearl sm:text-3xl">
-          Your creative team. Reimagined.
+          AI helps from idea to publish.
         </h3>
         <p className="mt-3 text-sm leading-relaxed text-muted-atelier sm:text-base">
-          Click any agent stage or let the loop run. This is the future Agent
-          SDK + MCP path — explorative UI, not a live generation run.
+          Click a step to see how Swappy uses AI while you make a post. After
+          you sign in, you can ask for recommendations and edits in the app.
         </p>
         <button
           type="button"

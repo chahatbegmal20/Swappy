@@ -7,14 +7,14 @@ export function HomeFooter() {
         Swappy Studio
       </p>
       <p className="mt-3 text-sm text-muted-atelier">
-        A content creator market app for scoring, trends, and reel editing.
+        An AI app for content creators. Score drafts, edit reels, and plan the next post.
       </p>
       <p className="mt-6 flex flex-wrap justify-center gap-4 text-sm text-muted-atelier">
         <Link href="/subscriptions" className="hover:text-pearl">
           Plans
         </Link>
-        <Link href="/#experience" className="hover:text-pearl">
-          Experience
+        <Link href="/#how-it-works" className="hover:text-pearl">
+          How it works
         </Link>
         <Link href="/auth/register" className="hover:text-pearl">
           Start free

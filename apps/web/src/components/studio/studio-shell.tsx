@@ -23,20 +23,20 @@ const LANES: {
 }[] = [
   {
     href: "/dashboard",
-    label: "Command",
+    label: "Home",
     hint: "Overview",
     icon: LayoutDashboard,
   },
   {
     href: "/upload",
     label: "Score",
-    hint: "Predict",
+    hint: "Draft",
     icon: Upload,
   },
   {
     href: "/trends",
-    label: "Radar",
-    hint: "Trends",
+    label: "Trends",
+    hint: "Topics",
     icon: TrendingUp,
   },
   {
@@ -47,8 +47,8 @@ const LANES: {
   },
   {
     href: "/agents",
-    label: "Agents",
-    hint: "Create",
+    label: "AI help",
+    hint: "Ask",
     icon: Sparkles,
   },
   {
@@ -59,8 +59,8 @@ const LANES: {
   },
   {
     href: "/settings",
-    label: "Atelier",
-    hint: "Settings",
+    label: "Settings",
+    hint: "Account",
     icon: Settings,
   },
 ];

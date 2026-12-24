@@ -133,8 +133,8 @@ function SettingsContent() {
 
   return (
     <StudioShell
-      title="Atelier"
-      subtitle="Account, preferences, and the fine details of your studio."
+      title="Settings"
+      subtitle="Manage your account, password, and sign-in details."
     >
         {/* Profile Section */}
         <Card className="mb-6">
@@ -306,7 +306,7 @@ function SettingsContent() {
                     : tier === "Platinum"
                       ? "Qwen scores trends and the rest of the project, then writes the edit."
                       : tier === "Radiant"
-                        ? "Qwen scores the draft. Agents recommend, edit, and help you scale."
+                        ? "Qwen scores the draft. AI recommends, edits, and helps you grow."
                         : tier === "Business"
                           ? "Qwen scores the brand’s drafts on the weekly studio plan."
                           : tier === "Business Plus"

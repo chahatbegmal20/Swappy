@@ -59,16 +59,16 @@ export default function LoginPage() {
           </p>
           <div>
             <h2 className="font-display text-4xl font-semibold leading-tight text-pearl xl:text-5xl">
-              Return to the
+              Sign in to score
               <br />
-              experience center.
+              and edit your posts.
             </h2>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted-atelier">
-              Score drafts, read the radar, and — soon — create with agents. One
-              atelier for every finest detail of your content.
+              Swappy is an AI app for content creators. Score a draft, check
+              trends, edit a reel, and ask AI for the next change.
             </p>
           </div>
-          <p className="text-xs text-muted-atelier">Intelligence today. Agents next.</p>
+          <p className="text-xs text-muted-atelier">AI scoring, editing, and recommendations are already in the app.</p>
         </div>
       </div>
 
@@ -83,7 +83,7 @@ export default function LoginPage() {
             Welcome back
           </h1>
           <p className="mt-2 text-sm text-muted-atelier">
-            Sign in to continue in the studio
+            Sign in to score drafts, edit reels, and use AI help
           </p>
 
           <div className="mt-8 flex rounded-xl border border-atelier bg-surface p-1">
@@ -136,7 +136,7 @@ export default function LoginPage() {
                   required
                 />
                 <Button type="submit" loading={loading} className="w-full" size="lg">
-                  Enter studio
+                  Sign in
                 </Button>
               </form>
             ) : (
@@ -150,7 +150,7 @@ export default function LoginPage() {
               href="/auth/register"
               className="font-medium text-champagne hover:text-champagne-bright"
             >
-              Create your atelier
+              Create a free account
             </Link>
           </p>
         </div>

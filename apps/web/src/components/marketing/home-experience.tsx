@@ -2,30 +2,43 @@
 
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ArrowUpRight, Sparkles, Target } from "lucide-react";
+import { ArrowUpRight, Clapperboard, Sparkles, Target, TrendingUp } from "lucide-react";
 
 const LANES = [
   {
     id: "score",
     icon: Target,
-    title: "Score lane",
-    status: "Live",
-    copy: "Drop a draft. Feel predictive confidence — virality, fit, timing — before you publish.",
-    href: "/auth/login",
-    cta: "Sign in to score",
+    title: "Score a draft",
+    copy: "Upload a video, image, or script. AI scores the hook, audience, timing, and trend fit.",
+    href: "/auth/register",
+    cta: "Start scoring",
+  },
+  {
+    id: "editor",
+    icon: Clapperboard,
+    title: "Edit a reel",
+    copy: "Cut clips, join them in order, add a song, and download a short video.",
+    href: "/auth/register",
+    cta: "Open the editor",
+  },
+  {
+    id: "trends",
+    icon: TrendingUp,
+    title: "Check trends",
+    copy: "See what people are watching and searching for, then pick a topic worth posting.",
+    href: "/auth/register",
+    cta: "See trends",
   },
   {
     id: "agents",
     icon: Sparkles,
-    title: "Agent lane",
-    status: "Live",
-    copy: "Two free AI recommendations and edits, then a plan that keeps creating with you.",
-    href: "/subscriptions",
-    cta: "See plans",
+    title: "Ask the AI",
+    copy: "Get 2 free AI recommendations and edits. Ask for a hook, caption, script, or next change.",
+    href: "/auth/register",
+    cta: "Try the AI",
   },
 ];
 
-/** Replaces the flat capabilities list with experience-center lanes. */
 export function HomeExperience() {
   return (
     <section
@@ -35,17 +48,17 @@ export function HomeExperience() {
       <div className="relative mx-auto max-w-7xl">
         <div className="max-w-2xl">
           <p className="font-display text-xs tracking-[0.28em] text-champagne uppercase">
-            Experience center
+            Inside the app
           </p>
           <h2 className="font-display mt-4 text-3xl font-semibold tracking-tight text-pearl sm:text-5xl">
-            Sign in. Then the studio opens.
+            Sign in, then use the tools.
           </h2>
           <p className="mt-4 text-base leading-relaxed text-muted-atelier sm:text-lg">
-            Score and agents wait inside your account. Radar opens only after you sign in.
+            Scoring, editing, trends, and AI help all live in your account.
           </p>
         </div>
 
-        <div className="mt-14 grid gap-5 lg:grid-cols-2">
+        <div className="mt-14 grid gap-5 md:grid-cols-2">
           {LANES.map((lane, i) => {
             const Icon = lane.icon;
             return (
@@ -57,20 +70,9 @@ export function HomeExperience() {
                 transition={{ delay: i * 0.08, duration: 0.5 }}
                 className="group relative flex flex-col overflow-hidden rounded-2xl border border-atelier bg-surface p-6 transition-colors hover:border-champagne/35"
               >
-                <div className="mb-6 flex items-start justify-between">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-atelier bg-canvas text-champagne">
-                    <Icon className="h-5 w-5" />
-                  </span>
-                  <span
-                    className={`text-[10px] tracking-[0.18em] uppercase ${
-                      lane.status === "Live"
-                        ? "text-[#6f9b7a]"
-                        : "text-champagne"
-                    }`}
-                  >
-                    {lane.status}
-                  </span>
-                </div>
+                <span className="mb-6 flex h-11 w-11 items-center justify-center rounded-xl border border-atelier bg-canvas text-champagne">
+                  <Icon className="h-5 w-5" />
+                </span>
                 <h3 className="font-display text-2xl text-pearl">{lane.title}</h3>
                 <p className="mt-3 flex-1 text-sm leading-relaxed text-muted-atelier">
                   {lane.copy}

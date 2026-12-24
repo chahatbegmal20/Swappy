@@ -96,13 +96,13 @@ function DashboardContent() {
 
   return (
     <StudioShell
-      title="Command"
-      subtitle="Score drafts, watch the radar, prepare the agent lane — one atelier surface."
+      title="Home"
+      subtitle="Score a draft, edit a reel, check trends, or ask AI for the next change."
       actions={
         <>
           <Button variant="outline" onClick={() => router.push("/upload")}>
             <Upload className="h-4 w-4" />
-            Score content
+            Score a draft
           </Button>
           <Button onClick={() => setModalOpen(true)}>
             <Plus className="h-4 w-4" />
@@ -125,29 +125,29 @@ function DashboardContent() {
         <div className="relative grid gap-8 p-6 sm:p-8 lg:grid-cols-[1.4fr_1fr] lg:p-10">
           <div>
             <p className="font-display text-[11px] tracking-[0.32em] text-champagne uppercase">
-              Live atelier
+              Your workspace
             </p>
             <h2 className="font-display mt-3 max-w-lg text-3xl leading-tight text-pearl sm:text-4xl">
-              Create with{" "}
-              <span className="gradient-text">predictive confidence</span>
+              Score a draft, then{" "}
+              <span className="gradient-text">improve the post</span>
             </h2>
             <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-atelier">
-              Your projects, viability, and market heat on one surface —
-              champagne, pearl, and steel. No purple dashboard leftovers.
+              Upload a video or script, read the AI score, and use the notes
+              before you publish.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
                 href="/upload"
                 className="cta-primary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
               >
-                Open score lane
+                Score a draft
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href="/trends"
                 className="cta-ghost inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm"
               >
-                Open radar
+                Check trends
               </Link>
             </div>
           </div>
@@ -162,7 +162,7 @@ function DashboardContent() {
               value={dashLoading ? "—" : String(totalUploads)}
             />
             <Metric
-              label="Avg viability"
+              label="Average score"
               value={
                 dashLoading
                   ? "—"
@@ -188,10 +188,10 @@ function DashboardContent() {
       </section>
 
       <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Lane title="Score" body="Upload a draft. Feel the prediction." href="/upload" live />
+        <Lane title="Score" body="Upload a draft and get an AI score." href="/upload" live />
         <Lane title="Editor" body="Cut, merge, and add a song to a reel." href="/editor" live />
-        <Lane title="Radar" body="What’s heating up before you create." href="/trends" live />
-        <Lane title="Agents" body="2 free AI recommendations and edits, then a weekly plan." href="/agents" live />
+        <Lane title="Trends" body="See what people are watching before you post." href="/trends" live />
+        <Lane title="AI help" body="2 free AI recommendations and edits, then a weekly plan." href="/agents" live />
       </div>
 
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.9fr)]">
@@ -200,7 +200,7 @@ function DashboardContent() {
             <div className="mb-4 flex items-end justify-between gap-3">
               <div>
                 <p className="font-display text-[10px] tracking-[0.28em] text-champagne uppercase">
-                  Library
+                  Your drafts
                 </p>
                 <h3 className="font-display mt-1 text-2xl text-pearl">
                   Recent projects
@@ -214,7 +214,7 @@ function DashboardContent() {
 
             {!projects?.length ? (
               <div className="rounded-2xl border border-dashed border-atelier px-6 py-14 text-center">
-                <p className="font-display text-lg text-pearl">Empty atelier</p>
+                <p className="font-display text-lg text-pearl">No projects yet</p>
                 <p className="mt-2 text-sm text-muted-atelier">
                   Start a project, then score your first draft.
                 </p>
@@ -282,7 +282,7 @@ function DashboardContent() {
 
           <section>
             <p className="font-display text-[10px] tracking-[0.28em] text-champagne uppercase">
-              Trajectory
+              Progress
             </p>
             <h3 className="font-display mt-1 mb-4 text-2xl text-pearl">
               Score history
@@ -290,7 +290,7 @@ function DashboardContent() {
             <div className="rounded-2xl border border-atelier bg-surface/60 p-4 sm:p-6">
               {chartData.length < 2 ? (
                 <p className="py-16 text-center text-sm text-muted-atelier">
-                  History appears after you analyze a few drafts.
+                  Score history appears after you score a few drafts.
                 </p>
               ) : (
                 <div className="h-64">
@@ -364,7 +364,7 @@ function DashboardContent() {
           <section id="agents" className="rounded-2xl border border-atelier bg-surface/60 p-6 sm:p-8">
             <div className="flex flex-wrap items-center gap-3">
               <Sparkles className="h-5 w-5 text-champagne" />
-              <h3 className="font-display text-2xl text-pearl">Agent lane</h3>
+              <h3 className="font-display text-2xl text-pearl">AI help</h3>
               <Badge variant="success">Live</Badge>
             </div>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-atelier">
@@ -377,7 +377,7 @@ function DashboardContent() {
                 href="/agents"
                 className="inline-flex items-center gap-2 rounded-xl border border-champagne/40 bg-champagne/10 px-3 py-2 text-sm text-pearl transition hover:bg-champagne/15"
               >
-                Open Agents
+                Open AI help
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
@@ -394,10 +394,10 @@ function DashboardContent() {
         <aside className="space-y-8">
           <TrendPanel
             title="Hot trends"
-            eyebrow="Live radar"
+            eyebrow="Live trends"
             icon={<Flame className="h-4 w-4 text-[#b45a5a]" />}
             trends={hotTrends}
-            empty="No hot trends yet — open Radar to refresh."
+            empty="No hot trends yet. Open Trends to refresh."
           />
           <TrendPanel
             title="Emerging"

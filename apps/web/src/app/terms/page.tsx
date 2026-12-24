@@ -16,8 +16,8 @@ export default function TermsPage() {
           <a href="https://www.swappystudio.com" className="text-champagne hover:text-champagne-bright">
             www.swappystudio.com
           </a>
-          . It helps creators score drafts, read market trends, manage projects, and
-          get writing help from studio agents. These terms apply when you use the site.
+          . It is an AI app for content creators. It scores drafts, suggests edits,
+          tracks trends, and helps you finish a reel. These terms apply when you use the site.
         </p>
       </section>
 

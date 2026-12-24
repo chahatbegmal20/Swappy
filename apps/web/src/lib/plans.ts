@@ -28,7 +28,7 @@ export const PLANS: {
       "2 free AI recommendations and edits, then Swappy’s in-house model scores trends and the rest of the draft.",
     includes: [
       "2 free AI recommendations and edits included",
-      "In-house scores for trends, audience, timing, and viability",
+      "In-house scores for trends, audience, timing, and the full draft",
       "Download the original upload after the score",
     ],
   },
@@ -50,14 +50,14 @@ export const PLANS: {
     id: "radiant",
     audience: "individual",
     name: "Radiant",
-    eyebrow: "AI agents",
+    eyebrow: "AI help",
     summary:
-      "Agents that recommend, edit, and help you grow a content line in your voice.",
+      "AI that recommends, edits, and helps you grow a content line in your voice.",
     includes: [
       "Qwen scores trends and the rest of the draft",
       "Hooks, captions, scripts, and edits you can download",
       "Series ideas and publish moves for your account",
-      "40 agent turns a day",
+      "40 AI turns a day",
     ],
   },
   {
@@ -70,7 +70,7 @@ export const PLANS: {
     includes: [
       "Qwen scores trends and the rest of the brand’s drafts",
       "Team-ready recommendations and edits you can download",
-      "Radar inside the signed-in studio",
+      "Trends inside the signed-in app",
       "40 AI turns a day",
     ],
   },
@@ -80,12 +80,12 @@ export const PLANS: {
     name: "Business Plus",
     eyebrow: "Full week",
     summary:
-      "The fuller house plan. Agents recommend, edit, and scale the content line with you.",
+      "The fuller house plan. AI recommends, edits, and helps scale the content line with you.",
     includes: [
       "Qwen scores trends and the rest of the content line",
       "Higher weekly pace for creation and edits",
       "Download each edit and the original upload",
-      "80 agent turns a day",
+      "80 AI turns a day",
     ],
   },
 ];
