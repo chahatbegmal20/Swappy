@@ -163,6 +163,20 @@ body {
   animation: atelier-breathe 8s ease-in-out infinite;
 }
 
+@keyframes hero-studio-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.hero-studio-card {
+  animation: hero-studio-float 7s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -173,7 +187,8 @@ body {
     scroll-behavior: auto !important;
   }
 
-  .atelier-breathe {
+  .atelier-breathe,
+  .hero-studio-card {
     animation: none !important;
   }
 }

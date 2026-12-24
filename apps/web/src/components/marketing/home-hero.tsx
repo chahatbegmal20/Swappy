@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowRight } from "lucide-react";
-import { HeroCanvas } from "@/components/marketing/hero-canvas";
+import { HeroStudioPanel } from "@/components/marketing/hero-studio-panel";
 import { useAuthStore } from "@/lib/store";
 
 export function HomeHero() {
@@ -21,15 +21,15 @@ export function HomeHero() {
               "radial-gradient(ellipse 90% 70% at 70% 45%, rgba(91,143,168,0.18) 0%, transparent 55%), radial-gradient(ellipse 60% 50% at 20% 20%, rgba(196,184,165,0.12) 0%, transparent 50%), linear-gradient(180deg, #0c0c0e 0%, #070708 55%, #070708 100%)",
           }}
         />
-        <div className="absolute inset-y-0 right-0 w-full md:w-[58%]">
-          <HeroCanvas />
-        </div>
         <div className="atelier-vignette absolute inset-0" />
         <div className="atelier-grain absolute inset-0" />
+        <div className="absolute inset-y-0 right-0 hidden w-[44%] md:block lg:w-[42%]">
+          <HeroStudioPanel />
+        </div>
       </div>
 
       <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-7xl flex-col justify-end px-4 pb-16 pt-28 sm:px-6 sm:pb-20 lg:justify-center lg:px-8 lg:pb-24 lg:pt-24">
-        <div className="max-w-xl lg:max-w-2xl">
+        <div className="max-w-lg lg:max-w-xl">
           <motion.p
             initial={false}
             animate={{ opacity: 1, y: 0 }}
@@ -83,6 +83,10 @@ export function HomeHero() {
               See how it works
             </a>
           </motion.div>
+
+          <div className="mt-10 md:hidden">
+            <HeroStudioPanel compact />
+          </div>
         </div>
       </div>
     </section>
