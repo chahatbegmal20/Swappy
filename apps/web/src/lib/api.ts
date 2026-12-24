@@ -347,6 +347,9 @@ class ApiClient {
   async phoneSendOtp(phone: string): Promise<{
     message: string;
     expires_in_seconds: number;
+    phone?: string;
+    delivery?: string;
+    otp?: string;
     dev_otp?: string;
   }> {
     return this.request("/api/v1/auth/phone/send-otp", {

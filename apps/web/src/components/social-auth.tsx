@@ -96,7 +96,8 @@ export function SocialAuth() {
 
     try {
       const result = await api.phoneSendOtp(phone);
-      setDevOtp(result.dev_otp ?? null);
+      if (result.phone) setPhone(result.phone);
+      setDevOtp(result.otp ?? result.dev_otp ?? null);
       setMode("phone-otp");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to send OTP");
@@ -200,14 +201,14 @@ export function SocialAuth() {
           <div className="text-center">
             <Phone className="mx-auto mb-2 h-8 w-8 text-green-400" />
             <p className="text-sm text-muted-atelier">
-              Enter your phone number to receive a verification code
+              Enter your phone number to get a one-time sign-in code
             </p>
           </div>
 
           <Input
             label="Phone Number"
             type="tel"
-            placeholder="+1 234 567 8900"
+            placeholder="+61 400 000 000"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             required
@@ -235,13 +236,14 @@ export function SocialAuth() {
           <div className="text-center">
             <Phone className="mx-auto mb-2 h-8 w-8 text-green-400" />
             <p className="text-sm text-muted-atelier">
-              Enter the 6-digit code sent to <strong className="text-pearl">{phone}</strong>
+              Enter the 6-digit code for <strong className="text-pearl">{phone}</strong>
             </p>
           </div>
 
           {devOtp && (
             <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-center text-sm text-yellow-300">
-              Dev mode OTP: <span className="font-mono font-bold tracking-widest">{devOtp}</span>
+              SMS is not connected yet. Your one-time code is{" "}
+              <span className="font-mono font-bold tracking-widest">{devOtp}</span>
             </div>
           )}
 

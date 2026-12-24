@@ -33,12 +33,21 @@ class SocialLoginRequest(BaseModel):
 
 
 class PhoneLoginRequest(BaseModel):
-    phone: str = Field(min_length=7, max_length=20)
+    phone: str = Field(min_length=7, max_length=32)
 
 
 class PhoneVerifyRequest(BaseModel):
     phone: str
     code: str = Field(min_length=6, max_length=6)
+
+
+class PhoneOtpResponse(BaseModel):
+    message: str
+    expires_in_seconds: int
+    phone: str
+    delivery: str
+    otp: Optional[str] = None
+    dev_otp: Optional[str] = None
 
 
 class UserResponse(BaseModel):

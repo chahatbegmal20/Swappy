@@ -103,14 +103,13 @@ Buttons show **SETUP NEEDED** until real credentials are set. TikTok web login o
 
 ## 4. Phone OTP (production SMS)
 
-Locally, OTP is returned in the UI as **Dev mode OTP** and logged in the API console — no SMS is sent.
+Phone sign-in creates a 6-digit one-time code, stores a hash in MongoDB, and shows the code on screen because SMS is not connected yet. The code expires after 5 minutes.
 
-To send real SMS you must:
+To send real SMS later you must:
 
 - [ ] Choose a provider (Twilio, MSG91, SNS, etc.)
 - [ ] Add provider credentials to `.env`
-- [ ] Wire that provider into `apps/api/routers/auth.py` (`phone_send_otp`) so `dev_otp` is not returned in production
-- [ ] Set `APP_ENV=production` and stop exposing OTPs in API responses
+- [ ] Wire that provider into `apps/api/routers/auth.py` (`phone_send_otp`) and stop returning the code in the API response
 
 ---
 

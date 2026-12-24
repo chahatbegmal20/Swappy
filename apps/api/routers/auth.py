@@ -1,5 +1,6 @@
-﻿import logging
-import os
+﻿import hashlib
+import hmac
+import logging
 import secrets
 import time
 import urllib.parse
@@ -19,9 +20,10 @@ from apps.api.core.security import (
     touch_session,
     verify_password,
 )
-from apps.api.models.database import OAuthState, SocialAccount, User, utcnow
+from apps.api.models.database import OAuthState, PhoneOtp, SocialAccount, User, utcnow
 from apps.api.models.schemas import (
     PhoneLoginRequest,
+    PhoneOtpResponse,
     PhoneVerifyRequest,
     SetPasswordRequest,
     SocialAccountResponse,
@@ -36,11 +38,9 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-# Phone OTP remains process-local (disabled outside development).
-_otp_store: dict[str, dict] = {}
-
 OTP_TTL_SECONDS = 300
 OTP_MAX_ATTEMPTS = 5
+OTP_RESEND_SECONDS = 30
 OAUTH_STATE_TTL = 600
 
 
@@ -615,59 +615,111 @@ def _generate_otp() -> str:
     return f"{secrets.randbelow(1_000_000):06d}"
 
 
-@router.post("/phone/send-otp", status_code=200)
-async def phone_send_otp(body: PhoneLoginRequest):
-    code = _generate_otp()
-    _otp_store[body.phone] = {
-        "code": code,
-        "expires_at": time.time() + OTP_TTL_SECONDS,
-        "attempts": 0,
-    }
-    # Real SMS providers should be wired here for staging/production.
-    if settings.is_development:
-        logger.info("OTP for %s: %s", body.phone, code)
-    else:
-        logger.info("OTP generated for %s (value not logged outside development)", body.phone)
+def _normalize_phone(raw: str) -> str:
+    text = (raw or "").strip()
+    digits = "".join(ch for ch in text if ch.isdigit())
+    if len(digits) < 8 or len(digits) > 15:
+        raise HTTPException(
+            status_code=400,
+            detail="Enter a valid phone number, including the country code.",
+        )
+    return f"+{digits}" if text.startswith("+") or len(digits) > 10 else digits
 
-    payload = {
-        "message": "OTP sent successfully",
-        "expires_in_seconds": OTP_TTL_SECONDS,
-    }
-    # Never expose OTPs outside local development
-    if settings.is_development:
-        payload["dev_otp"] = code
-    return payload
+
+def _otp_hash(phone: str, code: str) -> str:
+    return hmac.new(
+        settings.JWT_SECRET.encode("utf-8"),
+        f"{phone}:{code}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def _aware(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value
+
+
+@router.post("/phone/send-otp", response_model=PhoneOtpResponse, status_code=200)
+async def phone_send_otp(body: PhoneLoginRequest):
+    phone = _normalize_phone(body.phone)
+    now = utcnow()
+    existing = await PhoneOtp.get(phone)
+    if existing and (now - _aware(existing.last_sent_at)).total_seconds() < OTP_RESEND_SECONDS:
+        wait_for = OTP_RESEND_SECONDS - int((now - _aware(existing.last_sent_at)).total_seconds())
+        raise HTTPException(
+            status_code=429,
+            detail=f"Wait {max(wait_for, 1)} seconds before requesting another code.",
+        )
+
+    code = _generate_otp()
+    record = PhoneOtp(
+        id=phone,
+        code_hash=_otp_hash(phone, code),
+        expires_at=now + timedelta(seconds=OTP_TTL_SECONDS),
+        attempts=0,
+        last_sent_at=now,
+    )
+    if existing:
+        existing.code_hash = record.code_hash
+        existing.expires_at = record.expires_at
+        existing.attempts = 0
+        existing.last_sent_at = now
+        await existing.save()
+    else:
+        await record.insert()
+
+    # No SMS provider is wired yet, so the code is returned for on-screen sign-in.
+    logger.info("OTP created for %s (value not logged)", phone)
+    return PhoneOtpResponse(
+        message="One-time code created. Enter it to sign in.",
+        expires_in_seconds=OTP_TTL_SECONDS,
+        phone=phone,
+        delivery="onscreen",
+        otp=code,
+        dev_otp=code,
+    )
 
 
 @router.post("/phone/verify", response_model=TokenResponse)
 async def phone_verify(body: PhoneVerifyRequest):
-    entry = _otp_store.get(body.phone)
+    phone = _normalize_phone(body.phone)
+    entry = await PhoneOtp.get(phone)
     if not entry:
         raise HTTPException(status_code=400, detail="No OTP requested for this number. Send OTP first.")
 
-    if time.time() > entry["expires_at"]:
-        _otp_store.pop(body.phone, None)
+    if utcnow() > _aware(entry.expires_at):
+        await entry.delete()
         raise HTTPException(status_code=400, detail="OTP expired. Request a new one.")
 
-    entry["attempts"] += 1
-    if entry["attempts"] > OTP_MAX_ATTEMPTS:
-        _otp_store.pop(body.phone, None)
+    entry.attempts += 1
+    if entry.attempts > OTP_MAX_ATTEMPTS:
+        await entry.delete()
         raise HTTPException(status_code=429, detail="Too many attempts. Request a new OTP.")
 
-    if entry["code"] != body.code:
-        raise HTTPException(status_code=401, detail=f"Invalid OTP. {OTP_MAX_ATTEMPTS - entry['attempts']} attempts left.")
+    if not hmac.compare_digest(entry.code_hash, _otp_hash(phone, body.code.strip())):
+        await entry.save()
+        left = max(OTP_MAX_ATTEMPTS - entry.attempts, 0)
+        raise HTTPException(status_code=401, detail=f"Invalid OTP. {left} attempts left.")
 
-    _otp_store.pop(body.phone, None)
+    await entry.delete()
 
-    user = await User.find_one(User.phone == body.phone)
+    user = await User.find_one(User.phone == phone)
+    if user is None and phone.startswith("+"):
+        user = await User.find_one(User.phone == phone[1:])
+    if user is None:
+        user = await User.find_one(User.phone == body.phone.strip())
 
     if user is None:
         user = User(
-            phone=body.phone,
-            name=f"User {body.phone[-4:]}",
+            phone=phone,
+            name=f"User {phone[-4:]}",
             auth_provider="phone",
         )
         await user.insert()
+    elif user.phone != phone:
+        user.phone = phone
+        await user.save()
 
     await open_session(user)
     token = create_access_token({"sub": str(user.id)})

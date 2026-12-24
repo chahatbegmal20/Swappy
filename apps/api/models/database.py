@@ -181,6 +181,22 @@ class TrendSignal(Document):
         ]
 
 
+class PhoneOtp(Document):
+    """Hashed phone one-time codes, stored in Mongo so any API task can verify them."""
+
+    id: str  # normalised phone number
+    code_hash: str
+    expires_at: datetime
+    attempts: int = 0
+    last_sent_at: datetime = Field(default_factory=utcnow)
+
+    class Settings:
+        name = "phone_otps"
+        indexes = [
+            [("expires_at", pymongo.ASCENDING)],
+        ]
+
+
 class OAuthState(Document):
     """Durable OAuth `state` so authorize + callback work across ECS tasks.
 
