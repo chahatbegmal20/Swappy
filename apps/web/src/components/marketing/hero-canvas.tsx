@@ -13,9 +13,18 @@ const HeroSculpture = dynamic(
   },
 );
 
+function canUseWebGL() {
+  try {
+    const canvas = document.createElement("canvas");
+    return !!(canvas.getContext("webgl2") || canvas.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Prefer CSS sculpture for instant paint.
- * Upgrade to light WebGL only on capable desktop after idle + visible.
+ * Paint the CSS sculpture immediately, then swap in the 3D form
+ * as soon as the first WebGL frame is ready.
  */
 export function HeroCanvas() {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -33,78 +42,16 @@ export function HeroCanvas() {
       return;
     }
 
-    let cancelled = false;
-    let idleId = 0;
-    let timeoutId = 0;
+    if (!canUseWebGL()) return;
 
-    const enable = () => {
-      if (cancelled) return;
-      let glOk = false;
-      try {
-        const c = document.createElement("canvas");
-        glOk = !!(c.getContext("webgl2") || c.getContext("webgl"));
-      } catch {
-        glOk = false;
-      }
-      if (glOk) setUseWebGL(true);
-    };
-
-    const start = () => {
-      const el = hostRef.current;
-      if (!el || typeof IntersectionObserver === "undefined") {
-        enable();
-        return;
-      }
-      const io = new IntersectionObserver(
-        ([entry]) => {
-          if (entry?.isIntersecting) {
-            enable();
-            io.disconnect();
-          }
-        },
-        { rootMargin: "80px", threshold: 0.1 },
-      );
-      io.observe(el);
-      return () => io.disconnect();
-    };
-
-    // Defer WebGL so first paint / interaction stay snappy.
-    const ric = (
-      window as Window & {
-        requestIdleCallback?: (
-          cb: () => void,
-          opts?: { timeout: number },
-        ) => number;
-        cancelIdleCallback?: (id: number) => void;
-      }
-    ).requestIdleCallback;
-
-    let cleanupIo: (() => void) | undefined;
-    if (ric) {
-      idleId = ric(
-        () => {
-          cleanupIo = start() || undefined;
-        },
-        { timeout: 1800 },
-      );
-    } else {
-      timeoutId = window.setTimeout(() => {
-        cleanupIo = start() || undefined;
-      }, 900);
-    }
-
-    return () => {
-      cancelled = true;
-      if (idleId && window.cancelIdleCallback) {
-        window.cancelIdleCallback(idleId);
-      }
-      if (timeoutId) window.clearTimeout(timeoutId);
-      cleanupIo?.();
-    };
+    const frame = window.requestAnimationFrame(() => {
+      setUseWebGL(true);
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   return (
-    <div ref={hostRef} className="relative h-full w-full">
+    <div ref={hostRef} className="relative h-full min-h-[100svh] w-full">
       <HeroSculptureFallback
         className={`h-full w-full transition-opacity duration-300 ${
           webglReady ? "opacity-0" : "opacity-100"

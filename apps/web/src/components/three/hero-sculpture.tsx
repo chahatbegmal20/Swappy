@@ -1,96 +1,12 @@
 "use client";
 
-import { Canvas, useFrame } from "@react-three/fiber";
-import { Float } from "@react-three/drei";
-import { Suspense, useEffect, useRef } from "react";
-import type { Group, Mesh } from "three";
+import { useEffect, useRef } from "react";
+import * as THREE from "three";
 
-/** Lightweight hero mesh — no transmission / HDR env (those crush FPS). */
-function LiquidForm({ reduceMotion }: { reduceMotion: boolean }) {
-  const group = useRef<Group>(null);
-  const mesh = useRef<Mesh>(null);
-  const pointer = useRef({ x: 0, y: 0 });
-
-  useEffect(() => {
-    const onMove = (e: PointerEvent) => {
-      pointer.current.x = (e.clientX / window.innerWidth) * 2 - 1;
-      pointer.current.y = (e.clientY / window.innerHeight) * 2 - 1;
-    };
-    window.addEventListener("pointermove", onMove, { passive: true });
-    return () => window.removeEventListener("pointermove", onMove);
-  }, []);
-
-  useFrame((state) => {
-    if (!group.current || !mesh.current) return;
-    if (reduceMotion) {
-      group.current.rotation.y = 0.35;
-      return;
-    }
-    const t = state.clock.elapsedTime;
-    group.current.rotation.y = t * 0.14 + pointer.current.x * 0.2;
-    group.current.rotation.x =
-      Math.sin(t * 0.28) * 0.1 + pointer.current.y * 0.1;
-  });
-
-  return (
-    <Float
-      speed={reduceMotion ? 0 : 0.9}
-      rotationIntensity={reduceMotion ? 0 : 0.25}
-      floatIntensity={reduceMotion ? 0 : 0.4}
-    >
-      <group ref={group}>
-        <mesh ref={mesh}>
-          <icosahedronGeometry args={[1.3, 0]} />
-          <meshStandardMaterial
-            color="#c4b8a5"
-            metalness={0.85}
-            roughness={0.28}
-            envMapIntensity={0.6}
-          />
-        </mesh>
-        <mesh scale={1.45}>
-          <icosahedronGeometry args={[1, 0]} />
-          <meshBasicMaterial
-            color="#e0d6c8"
-            wireframe
-            transparent
-            opacity={0.14}
-          />
-        </mesh>
-      </group>
-    </Float>
-  );
-}
-
-function Scene({
-  reduceMotion,
-  onReady,
-}: {
-  reduceMotion: boolean;
-  onReady?: () => void;
-}) {
-  const announced = useRef(false);
-
-  const frames = useRef(0);
-
-  useFrame(() => {
-    if (announced.current) return;
-    frames.current += 1;
-    if (frames.current < 3) return;
-    announced.current = true;
-    onReady?.();
-  });
-
-  return (
-    <>
-      <ambientLight intensity={0.45} />
-      <directionalLight position={[4, 5, 2]} intensity={1.2} color="#f4f1ec" />
-      <directionalLight position={[-3, -1, -3]} intensity={0.4} color="#5b8fa8" />
-      <LiquidForm reduceMotion={reduceMotion} />
-    </>
-  );
-}
-
+/**
+ * Vanilla Three.js hero form.
+ * Uses Timer instead of the deprecated Clock, and stays transparent until the first frame.
+ */
 export function HeroSculpture({
   className,
   reduceMotion = false,
@@ -100,28 +16,129 @@ export function HeroSculpture({
   reduceMotion?: boolean;
   onReady?: () => void;
 }) {
-  return (
-    <div className={className} aria-hidden>
-      <Canvas
-        dpr={[1, 1.25]}
-        frameloop={reduceMotion ? "never" : "always"}
-        camera={{ position: [0, 0, 4.2], fov: 42 }}
-        style={{ width: "100%", height: "100%", background: "transparent" }}
-        gl={{
-          antialias: false,
-          alpha: true,
-          powerPreference: "high-performance",
-          stencil: false,
-          depth: true,
-        }}
-        onCreated={({ gl }) => {
-          gl.setClearColor(0x000000, 0);
-        }}
-      >
-        <Suspense fallback={null}>
-          <Scene reduceMotion={reduceMotion} onReady={onReady} />
-        </Suspense>
-      </Canvas>
-    </div>
-  );
+  const hostRef = useRef<HTMLDivElement>(null);
+  const onReadyRef = useRef(onReady);
+
+  useEffect(() => {
+    onReadyRef.current = onReady;
+  }, [onReady]);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: "high-performance",
+      stencil: false,
+    });
+    renderer.setClearColor(0x000000, 0);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.domElement.style.display = "block";
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
+    renderer.domElement.style.background = "transparent";
+    host.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+    camera.position.set(0, 0, 5.4);
+
+    scene.add(new THREE.AmbientLight(0xf4f1ec, 0.7));
+    scene.add(new THREE.HemisphereLight(0xf4f1ec, 0x1a1c20, 0.85));
+    const key = new THREE.DirectionalLight(0xf4f1ec, 1.55);
+    key.position.set(3.4, 4.2, 2.6);
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0x5b8fa8, 0.7);
+    fill.position.set(-3.2, -0.6, -2.4);
+    scene.add(fill);
+
+    const group = new THREE.Group();
+    group.position.set(0.72, 0.02, 0);
+    scene.add(group);
+
+    const coreGeometry = new THREE.IcosahedronGeometry(0.82, 1);
+    const coreMaterial = new THREE.MeshStandardMaterial({
+      color: 0xc4b8a5,
+      metalness: 0.28,
+      roughness: 0.34,
+    });
+    const core = new THREE.Mesh(coreGeometry, coreMaterial);
+    group.add(core);
+
+    const wireGeometry = new THREE.IcosahedronGeometry(0.98, 0);
+    const wireMaterial = new THREE.MeshBasicMaterial({
+      color: 0xe0d6c8,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.22,
+    });
+    const wire = new THREE.Mesh(wireGeometry, wireMaterial);
+    group.add(wire);
+
+    const timer = new THREE.Timer();
+    timer.connect(document);
+
+    const pointer = { x: 0, y: 0 };
+    const onMove = (event: PointerEvent) => {
+      pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = (event.clientY / window.innerHeight) * 2 - 1;
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+
+    const resize = () => {
+      const width = host.clientWidth;
+      const height = host.clientHeight;
+      if (width < 2 || height < 2) return;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height, false);
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(host);
+
+    let frame = 0;
+    let announced = false;
+
+    const tick = (timestamp?: number) => {
+      frame = window.requestAnimationFrame(tick);
+      timer.update(timestamp);
+      const t = timer.getElapsed();
+
+      if (reduceMotion) {
+        group.rotation.y = 0.35;
+        group.position.y = 0.05;
+      } else {
+        group.rotation.y = t * 0.18 + pointer.x * 0.18;
+        group.rotation.x = Math.sin(t * 0.32) * 0.12 + pointer.y * 0.08;
+        group.position.y = 0.05 + Math.sin(t * 0.9) * 0.06;
+        wire.rotation.y = -t * 0.08;
+      }
+
+      renderer.render(scene, camera);
+
+      if (!announced && host.clientWidth > 1 && host.clientHeight > 1) {
+        announced = true;
+        onReadyRef.current?.();
+      }
+    };
+    tick();
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("pointermove", onMove);
+      observer.disconnect();
+      timer.disconnect();
+      coreGeometry.dispose();
+      coreMaterial.dispose();
+      wireGeometry.dispose();
+      wireMaterial.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+    };
+  }, [reduceMotion]);
+
+  return <div ref={hostRef} className={className} aria-hidden />;
 }
