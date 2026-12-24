@@ -1,18 +1,23 @@
 const STEPS = [
   {
     number: "01",
-    title: "Upload a draft",
-    body: "Add a video, image, audio clip, or script you are about to post.",
+    title: "Create",
+    body: "Start a draft, cut a reel, or ask AI for a hook, caption, or script.",
   },
   {
     number: "02",
-    title: "Get an AI score",
-    body: "Swappy checks the hook, audience fit, timing, and trend match, then tells you what to change.",
+    title: "Update",
+    body: "Use the score and AI recommendations to change the post before you publish.",
   },
   {
     number: "03",
-    title: "Edit and post",
-    body: "Cut the reel, add a song, and use the AI notes before you publish.",
+    title: "Predict",
+    body: "Get an AI score for the hook, audience fit, timing, and trend match.",
+  },
+  {
+    number: "04",
+    title: "Scale",
+    body: "Check trends, keep what works, and plan the next posts from those notes.",
   },
 ];
 
@@ -26,14 +31,14 @@ export function HomeHow() {
         <p className="font-display text-xs tracking-[0.28em] text-champagne uppercase">
           How it works
         </p>
-        <h2 className="font-display mt-4 max-w-2xl text-3xl font-semibold tracking-tight text-pearl sm:text-5xl">
-          Three steps from draft to a clearer post.
+        <h2 className="font-display mt-4 max-w-3xl text-3xl font-semibold tracking-tight text-pearl sm:text-5xl">
+          Create, update, predict, and scale in one app.
         </h2>
         <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-atelier sm:text-lg">
-          Swappy is an AI app for content creators. You bring the draft. The app
-          scores it, suggests the next edit, and helps you finish the reel.
+          Swappy is an AI app for content creators. You bring the idea. The app
+          helps you make it, improve it, score it, and grow it.
         </p>
-        <ol className="mt-12 grid gap-5 md:grid-cols-3">
+        <ol className="mt-12 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
           {STEPS.map((step) => (
             <li
               key={step.number}

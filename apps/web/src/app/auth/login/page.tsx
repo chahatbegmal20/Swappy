@@ -59,13 +59,13 @@ export default function LoginPage() {
           </p>
           <div>
             <h2 className="font-display text-4xl font-semibold leading-tight text-pearl xl:text-5xl">
-              Sign in to score
+              Sign in to create, update,
               <br />
-              and edit your posts.
+              predict, and scale.
             </h2>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted-atelier">
-              Swappy is an AI app for content creators. Score a draft, check
-              trends, edit a reel, and ask AI for the next change.
+              Swappy is an AI app for content creators. Create a post, update it
+              with recommendations, predict the score, and scale what works.
             </p>
           </div>
           <p className="text-xs text-muted-atelier">AI scoring, editing, and recommendations are already in the app.</p>
@@ -83,7 +83,7 @@ export default function LoginPage() {
             Welcome back
           </h1>
           <p className="mt-2 text-sm text-muted-atelier">
-            Sign in to score drafts, edit reels, and use AI help
+            Sign in to create, update, predict, and scale your content
           </p>
 
           <div className="mt-8 flex rounded-xl border border-atelier bg-surface p-1">

@@ -125,7 +125,7 @@ const faqJsonLd = {
       name: "What is Swappy Studio?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Swappy Studio is an AI app for content creators at swappystudio.com. It scores drafts, suggests edits, tracks trends, and helps you finish a reel.",
+        text: "Swappy Studio is an AI app for content creators at swappystudio.com. Create, update, predict, and scale your content using AI and recommendations.",
       },
     },
     {
@@ -133,7 +133,7 @@ const faqJsonLd = {
       name: "What can I do in Swappy Studio?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "You can upload a draft, get an AI score, ask for recommendations and edits, check trends, and cut a reel.",
+        text: "You can create a post, update it with AI recommendations, predict how it will perform, and scale what works.",
       },
     },
     {

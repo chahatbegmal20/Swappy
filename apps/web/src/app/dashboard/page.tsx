@@ -97,7 +97,7 @@ function DashboardContent() {
   return (
     <StudioShell
       title="Home"
-      subtitle="Score a draft, edit a reel, check trends, or ask AI for the next change."
+      subtitle="Create, update, predict, and scale your content with AI and recommendations."
       actions={
         <>
           <Button variant="outline" onClick={() => router.push("/upload")}>
@@ -128,12 +128,12 @@ function DashboardContent() {
               Your workspace
             </p>
             <h2 className="font-display mt-3 max-w-lg text-3xl leading-tight text-pearl sm:text-4xl">
-              Score a draft, then{" "}
-              <span className="gradient-text">improve the post</span>
+              Create, update, predict,{" "}
+              <span className="gradient-text">and scale</span>
             </h2>
             <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-atelier">
-              Upload a video or script, read the AI score, and use the notes
-              before you publish.
+              Start a post, update it with AI recommendations, predict the score,
+              and use trends to plan what comes next.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link

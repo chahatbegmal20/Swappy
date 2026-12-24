@@ -1,6 +1,6 @@
 # Swappy Studio — AI app for content creators
 
-Swappy Studio is an AI-driven application for content creators. AI is already in the product: score a draft, get recommendations and edits, check trends, and cut a reel. Upload a video, audio clip, thumbnail, or script, then use the score and notes before you publish.
+Swappy Studio is an AI-driven application for content creators. Create, update, predict, and scale your content using AI and recommendations. Upload a video, audio clip, thumbnail, or script, then use the score and notes before you publish.
 
 ## Features
 

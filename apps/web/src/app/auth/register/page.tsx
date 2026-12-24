@@ -75,19 +75,19 @@ export default function RegisterPage() {
           </p>
           <div>
             <h2 className="font-display text-4xl font-semibold leading-tight text-pearl xl:text-5xl">
-              Start with a free
+              Create, update, predict
               <br />
-              AI score.
+              and scale with AI.
             </h2>
             <ul className="mt-6 space-y-3 text-sm text-muted-atelier">
               <li className="flex gap-2">
-                <span className="text-champagne">01</span> Upload a draft and get an AI score
+                <span className="text-champagne">01</span> Create a draft or cut a reel
               </li>
               <li className="flex gap-2">
-                <span className="text-champagne">02</span> Check trends before you post
+                <span className="text-champagne">02</span> Update it with AI recommendations
               </li>
               <li className="flex gap-2">
-                <span className="text-champagne">03</span> Ask AI for 2 free recommendations and edits
+                <span className="text-champagne">03</span> Predict the score, then scale what works
               </li>
             </ul>
           </div>
@@ -101,7 +101,7 @@ export default function RegisterPage() {
             Create a free account
           </h1>
           <p className="mt-2 text-sm text-muted-atelier">
-            Score drafts, edit reels, and use AI help in one app
+            Create, update, predict, and scale your content in one app
           </p>
 
           <div className="mt-8 flex rounded-xl border border-atelier bg-surface p-1">

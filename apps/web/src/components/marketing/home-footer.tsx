@@ -7,7 +7,7 @@ export function HomeFooter() {
         Swappy Studio
       </p>
       <p className="mt-3 text-sm text-muted-atelier">
-        An AI app for content creators. Score drafts, edit reels, and plan the next post.
+        Create, update, predict, and scale your content using AI and recommendations.
       </p>
       <p className="mt-6 flex flex-wrap justify-center gap-4 text-sm text-muted-atelier">
         <Link href="/subscriptions" className="hover:text-pearl">

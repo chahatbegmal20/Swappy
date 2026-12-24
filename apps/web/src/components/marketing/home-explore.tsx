@@ -17,11 +17,11 @@ export function HomeExplore() {
             What you can do
           </p>
           <h2 className="font-display mt-4 text-3xl font-semibold tracking-tight text-pearl sm:text-5xl">
-            Score, edit, and plan with AI.
+            Create, update, predict, and scale with AI.
           </h2>
           <p className="mt-4 text-base leading-relaxed text-muted-atelier sm:text-lg">
             These samples show the idea. The real tools open after you sign in:
-            score a draft, cut a reel, and ask the AI for the next change.
+            create a reel, update it with recommendations, predict the score, and plan the next posts.
           </p>
         </div>
 

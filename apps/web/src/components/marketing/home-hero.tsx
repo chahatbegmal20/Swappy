@@ -41,11 +41,17 @@ export function HomeHero() {
           <motion.h1
             initial={false}
             animate={{ opacity: 1, y: 0 }}
-            className="font-display mt-5 text-[clamp(2.4rem,6vw,4.6rem)] leading-[0.98] font-semibold tracking-tight text-pearl"
+            className="font-display mt-5 max-w-xl text-[clamp(1.9rem,4.4vw,3.5rem)] leading-[1.05] font-semibold tracking-tight text-pearl"
           >
-            Know if a post will work
+            Create, update, predict
             <br />
-            <span className="gradient-text">before you publish it.</span>
+            and scale your content
+            <span className="hidden sm:inline"> using</span>
+            <br />
+            <span className="gradient-text">
+              <span className="sm:hidden">using </span>
+              AI and recommendations.
+            </span>
           </motion.h1>
 
           <motion.p
@@ -53,9 +59,9 @@ export function HomeHero() {
             animate={{ opacity: 1, y: 0 }}
             className="mt-6 max-w-lg text-base leading-relaxed text-muted-atelier sm:text-lg"
           >
-            Swappy Studio uses AI to score your draft, suggest the next edit,
-            check trends, and help you cut a reel. Upload a video or script,
-            read the score, then improve the post.
+            Swappy Studio is an AI app for content creators. Create a post,
+            update it with recommendations, predict how it will perform, and
+            scale what works.
           </motion.p>
 
           <motion.div

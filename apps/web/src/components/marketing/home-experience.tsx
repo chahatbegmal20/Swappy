@@ -6,36 +6,36 @@ import { ArrowUpRight, Clapperboard, Sparkles, Target, TrendingUp } from "lucide
 
 const LANES = [
   {
-    id: "score",
-    icon: Target,
-    title: "Score a draft",
-    copy: "Upload a video, image, or script. AI scores the hook, audience, timing, and trend fit.",
-    href: "/auth/register",
-    cta: "Start scoring",
-  },
-  {
-    id: "editor",
+    id: "create",
     icon: Clapperboard,
-    title: "Edit a reel",
-    copy: "Cut clips, join them in order, add a song, and download a short video.",
+    title: "Create",
+    copy: "Cut clips, join them, add a song, or start a draft for your next post.",
     href: "/auth/register",
-    cta: "Open the editor",
+    cta: "Start creating",
   },
   {
-    id: "trends",
-    icon: TrendingUp,
-    title: "Check trends",
-    copy: "See what people are watching and searching for, then pick a topic worth posting.",
-    href: "/auth/register",
-    cta: "See trends",
-  },
-  {
-    id: "agents",
+    id: "update",
     icon: Sparkles,
-    title: "Ask the AI",
+    title: "Update",
     copy: "Get 2 free AI recommendations and edits. Ask for a hook, caption, script, or next change.",
     href: "/auth/register",
-    cta: "Try the AI",
+    cta: "Update with AI",
+  },
+  {
+    id: "predict",
+    icon: Target,
+    title: "Predict",
+    copy: "Upload a video, image, or script. AI scores the hook, audience, timing, and trend fit.",
+    href: "/auth/register",
+    cta: "Predict a score",
+  },
+  {
+    id: "scale",
+    icon: TrendingUp,
+    title: "Scale",
+    copy: "See what people are watching and searching for, then plan the next posts.",
+    href: "/auth/register",
+    cta: "See trends",
   },
 ];
 
@@ -51,10 +51,10 @@ export function HomeExperience() {
             Inside the app
           </p>
           <h2 className="font-display mt-4 text-3xl font-semibold tracking-tight text-pearl sm:text-5xl">
-            Sign in, then use the tools.
+            Sign in, then create, update, predict, and scale.
           </h2>
           <p className="mt-4 text-base leading-relaxed text-muted-atelier sm:text-lg">
-            Scoring, editing, trends, and AI help all live in your account.
+            Creating, editing, scoring, trends, and AI recommendations all live in your account.
           </p>
         </div>
 

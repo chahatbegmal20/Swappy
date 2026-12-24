@@ -26,10 +26,10 @@ export function HomeCta() {
           transition={{ duration: 0.6 }}
           className="font-display text-3xl font-semibold tracking-tight text-pearl sm:text-5xl"
         >
-          Create a free account and score your first draft.
+          Create a free account and start with your first post.
         </motion.h2>
         <p className="mx-auto mt-4 max-w-lg text-base text-muted-atelier sm:text-lg">
-          Upload a post, read the AI score, then edit the reel.
+          Create, update, predict, and scale with AI.
           Two free AI recommendations and edits are included.
         </p>
         <Link
