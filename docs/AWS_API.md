@@ -91,6 +91,8 @@ TIKTOK_CLIENT_SECRET=...
 6. After create, copy the public HTTPS URL Express Mode gives you.
 7. Set `BACKEND_URL` to that URL and **redeploy / update** the service so OAuth callbacks match.
 
+Current live API: `https://sw-78f6f4ebbe504bb2ae50e1bc85566e09.ecs.ap-southeast-2.on.aws`
+
 ---
 
 ## 4. Wire the rest of the stack
