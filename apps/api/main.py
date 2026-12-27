@@ -1,3 +1,4 @@
+import asyncio
 import os
 from contextlib import asynccontextmanager
 from typing import Any
@@ -7,15 +8,21 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from apps.api.core.config import settings
 from apps.api.core.database import init_db
-from apps.api.routers import agents, auth, dashboard, projects, scoring, subscriptions, trends, uploads
+from apps.api.routers import agents, auth, dashboard, projects, scoring, studio, subscriptions, trends, uploads
 from apps.api.services.trend_service import seed_demo_trends
+from apps.api.studio.jobs import start_workers
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
     await seed_demo_trends()
+    workers = start_workers()
     yield
+    for task in workers:
+        task.cancel()
+    # Lets a running job hand itself back to the queue before the process ends.
+    await asyncio.gather(*workers, return_exceptions=True)
 
 
 app = FastAPI(
@@ -66,6 +73,7 @@ app.include_router(trends.router, prefix=API_PREFIX)
 app.include_router(dashboard.router, prefix=API_PREFIX)
 app.include_router(agents.router, prefix=API_PREFIX)
 app.include_router(subscriptions.router, prefix=API_PREFIX)
+app.include_router(studio.router, prefix=API_PREFIX)
 
 
 @app.get("/health")
