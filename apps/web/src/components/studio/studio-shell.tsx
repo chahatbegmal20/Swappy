@@ -7,6 +7,7 @@ import {
   Upload,
   TrendingUp,
   Sparkles,
+  Scissors,
   Crown,
   Settings,
   type LucideIcon,
@@ -22,26 +23,32 @@ const LANES: {
 }[] = [
   {
     href: "/dashboard",
-    label: "Command",
+    label: "Home",
     hint: "Overview",
     icon: LayoutDashboard,
   },
   {
     href: "/upload",
     label: "Score",
-    hint: "Predict",
+    hint: "Draft",
     icon: Upload,
   },
   {
     href: "/trends",
-    label: "Radar",
-    hint: "Trends",
+    label: "Trends",
+    hint: "Topics",
     icon: TrendingUp,
   },
   {
+    href: "/editor",
+    label: "Editor",
+    hint: "Cut",
+    icon: Scissors,
+  },
+  {
     href: "/agents",
-    label: "Agents",
-    hint: "Create",
+    label: "AI help",
+    hint: "Ask",
     icon: Sparkles,
   },
   {
@@ -52,8 +59,8 @@ const LANES: {
   },
   {
     href: "/settings",
-    label: "Atelier",
-    hint: "Settings",
+    label: "Settings",
+    hint: "Account",
     icon: Settings,
   },
 ];

@@ -15,26 +15,24 @@ export function getSiteUrl(): string {
 }
 
 export const SITE_NAME = "Swappy Studio";
-export const SITE_TAGLINE = "AI Creative Universe for Modern Creators";
+export const SITE_TAGLINE = "Create, update, predict and scale your content";
 
 export const DEFAULT_DESCRIPTION =
-  "Swappy Studio helps creators turn ideas into extraordinary content — with creator market intelligence today, " +
-  "and AI agents for generation and editing on the horizon. Score virality, track trends, and publish with confidence.";
+  "Swappy Studio is an AI app for content creators at swappystudio.com. " +
+  "Create, update, predict, and scale your content using AI and recommendations.";
 
 export const DEFAULT_KEYWORDS = [
   "Swappy Studio",
   "Swappy",
-  "Swappy AI",
-  "AI creative studio",
-  "AI content agents",
-  "creator market intelligence",
-  "creator marketplace intelligence",
-  "content marketplace intelligence",
+  "swappystudio",
+  "swappystudio.com",
+  "AI app for content creators",
+  "Create update predict and scale content",
   "AI for content creators",
-  "YouTube analytics AI",
-  "TikTok analytics tool",
+  "reel editor",
+  "short video editor",
+  "Swappy AI",
+  "score a draft before posting",
+  "content creator AI",
   "virality prediction tool",
-  "MCP content editing",
-  "AI agent content creation",
-  "publish with confidence",
 ];

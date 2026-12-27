@@ -150,8 +150,8 @@ function AgentsContent() {
 
   return (
     <StudioShell
-      title="Agents"
-      subtitle="2 free AI recommendations and edits, then a weekly plan."
+      title="AI help"
+      subtitle="Ask for a hook, caption, script, or next edit. 2 free AI recommendations and edits are included."
       actions={
         <div className="flex items-center gap-2">
           <button
@@ -182,7 +182,7 @@ function AgentsContent() {
     >
       {!configured && (
         <div className="mb-6 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-pearl">
-          Agents is not configured on the API yet. An admin needs to set{" "}
+          AI help is not configured on the API yet. An admin needs to set{" "}
           <code className="text-champagne">GROQ_API_KEY</code> from Groq on the
           server.
         </div>
@@ -258,9 +258,9 @@ function AgentsContent() {
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-champagne/30 bg-champagne/10 text-champagne">
                 <Sparkles className="h-5 w-5" />
               </span>
-              <p className="font-display text-xl text-pearl">Creator coach</p>
+              <p className="font-display text-xl text-pearl">Ask AI about your next post</p>
               <p className="text-sm text-muted-atelier">
-                Start here without a project. Ask Agents to create one when you want the work saved.
+                Ask for a hook, caption, script, or edit. You can start without a project.
                 This chat stays when you leave the page.
               </p>
             </div>
@@ -316,7 +316,7 @@ function AgentsContent() {
           className="border-t border-atelier bg-canvas/40 p-3 sm:p-4"
         >
           <p className="mb-2 text-xs text-muted-atelier">
-            Ask Agents to create the project. A file you upload stays on its message with Download.
+            Ask AI to create the project. A file you upload stays on its message with Download.
             Image and video files are not produced on the free key.
           </p>
           {attachment && (
@@ -366,7 +366,7 @@ function AgentsContent() {
                 sessionStorage.setItem("swappy_agent_draft", e.target.value);
               }}
               rows={2}
-              placeholder="Ask for a recommendation, or ask Agents to create a project…"
+              placeholder="Ask for a recommendation, or ask AI to create a project…"
               className="min-h-[52px] flex-1 resize-none rounded-xl border border-atelier bg-surface-raised px-3 py-2.5 text-sm text-pearl placeholder:text-muted-atelier focus:border-champagne focus:outline-none"
               disabled={chatMutation.isPending || !configured || locked}
             />

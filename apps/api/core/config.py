@@ -66,10 +66,9 @@ class Settings(BaseSettings):
     # OAuth — leave blank to disable a provider; set real values per environment
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: str = ""
-    INSTAGRAM_CLIENT_ID: str = ""
-    INSTAGRAM_CLIENT_SECRET: str = ""
-    TWITTER_CLIENT_ID: str = ""
-    TWITTER_CLIENT_SECRET: str = ""
+    # TikTok Login Kit. The portal calls the public id the client key.
+    TIKTOK_CLIENT_KEY: str = ""
+    TIKTOK_CLIENT_SECRET: str = ""
 
     # Studio Agents — one shared Groq key (free tier). Users do not paste keys.
     GROQ_API_KEY: str = ""

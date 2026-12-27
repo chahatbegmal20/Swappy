@@ -63,7 +63,7 @@ function SubscriptionsContent() {
 
   return (
     <StudioShell
-      title="Subscriptions"
+      title="Plans"
       subtitle="2 free AI recommendations and edits. Then choose Individual or Business, priced per week."
     >
       <section className="mb-8 overflow-hidden rounded-[1.75rem] border border-atelier bg-surface">
@@ -208,7 +208,7 @@ function SubscriptionsContent() {
           Choosing a plan turns it on for this account. Card checkout is not
           connected yet, so this does not charge a card.{" "}
           <Link href="/agents" className="text-pearl underline-offset-2 hover:underline">
-            Open Agents
+            Open AI help
           </Link>
         </span>
       </p>

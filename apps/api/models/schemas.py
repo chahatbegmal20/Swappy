@@ -28,17 +28,26 @@ class SetPasswordRequest(BaseModel):
 
 
 class SocialLoginRequest(BaseModel):
-    provider: str = Field(description="google | instagram | twitter")
+    provider: str = Field(description="google | tiktok")
     token: str = Field(description="OAuth ID token or access token from the provider")
 
 
 class PhoneLoginRequest(BaseModel):
-    phone: str = Field(min_length=7, max_length=20)
+    phone: str = Field(min_length=7, max_length=32)
 
 
 class PhoneVerifyRequest(BaseModel):
     phone: str
     code: str = Field(min_length=6, max_length=6)
+
+
+class PhoneOtpResponse(BaseModel):
+    message: str
+    expires_in_seconds: int
+    phone: str
+    delivery: str
+    otp: Optional[str] = None
+    dev_otp: Optional[str] = None
 
 
 class UserResponse(BaseModel):

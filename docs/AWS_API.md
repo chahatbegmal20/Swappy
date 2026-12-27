@@ -84,10 +84,14 @@ BACKEND_URL=https://<ecs-express-url-after-create>
 CORS_ALLOW_ORIGINS=https://swappy.vercel.app,https://swappystudio.com,https://www.swappystudio.com
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
+TIKTOK_CLIENT_KEY=...
+TIKTOK_CLIENT_SECRET=...
 ```
 
 6. After create, copy the public HTTPS URL Express Mode gives you.
 7. Set `BACKEND_URL` to that URL and **redeploy / update** the service so OAuth callbacks match.
+
+Current live API: `https://sw-78f6f4ebbe504bb2ae50e1bc85566e09.ecs.ap-southeast-2.on.aws`
 
 ---
 
@@ -97,6 +101,7 @@ GOOGLE_CLIENT_SECRET=...
 |-------|--------|
 | **Vercel** | `NEXT_PUBLIC_API_URL` = ECS HTTPS URL → **Redeploy** web |
 | **Google OAuth** | Authorized redirect URI = `{BACKEND_URL}/api/v1/auth/social/google/callback` |
+| **TikTok Login Kit** | Redirect URI = `{BACKEND_URL}/api/v1/auth/social/tiktok/callback` (HTTPS only) |
 | **Google OAuth** | Keep JS origins for `https://www.swappystudio.com` |
 | **Atlas** | Network Access still allows `0.0.0.0/0` (or tighten later) |
 | **Render** | Pause/delete `swappy-api` after ECS is healthy |

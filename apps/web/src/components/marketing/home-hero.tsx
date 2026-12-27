@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowRight } from "lucide-react";
-import { HeroCanvas } from "@/components/marketing/hero-canvas";
+import { HeroStudioPanel } from "@/components/marketing/hero-studio-panel";
 import { useAuthStore } from "@/lib/store";
 
 export function HomeHero() {
@@ -21,68 +21,72 @@ export function HomeHero() {
               "radial-gradient(ellipse 90% 70% at 70% 45%, rgba(91,143,168,0.18) 0%, transparent 55%), radial-gradient(ellipse 60% 50% at 20% 20%, rgba(196,184,165,0.12) 0%, transparent 50%), linear-gradient(180deg, #0c0c0e 0%, #070708 55%, #070708 100%)",
           }}
         />
-        <div className="absolute inset-y-0 right-0 w-full md:w-[58%]">
-          <HeroCanvas />
-        </div>
         <div className="atelier-vignette absolute inset-0" />
         <div className="atelier-grain absolute inset-0" />
+        <div className="absolute inset-y-0 right-0 hidden w-[44%] md:block lg:w-[42%]">
+          <HeroStudioPanel />
+        </div>
       </div>
 
       <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-7xl flex-col justify-end px-4 pb-16 pt-28 sm:px-6 sm:pb-20 lg:justify-center lg:px-8 lg:pb-24 lg:pt-24">
-        <div className="max-w-xl lg:max-w-2xl">
+        <div className="max-w-lg lg:max-w-xl">
           <motion.p
-            initial={{ opacity: 0, y: 16 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
             className="font-display text-sm font-medium tracking-[0.28em] text-champagne uppercase sm:text-base"
           >
-            Swappy Studio
+            AI app for content creators
           </motion.p>
 
           <motion.h1
-            initial={{ opacity: 0, y: 28 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.85, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-            className="font-display mt-5 text-[clamp(2.6rem,7vw,5.25rem)] leading-[0.95] font-semibold tracking-tight text-pearl"
+            className="font-display mt-5 max-w-xl text-[clamp(1.9rem,4.4vw,3.5rem)] leading-[1.05] font-semibold tracking-tight text-pearl"
           >
-            Your Imagination.
+            Create, update, predict
             <br />
-            Our Intelligence.
+            and scale your content
+            <span className="hidden sm:inline"> using</span>
             <br />
-            <span className="gradient-text">Infinite Possibilities.</span>
+            <span className="gradient-text">
+              <span className="sm:hidden">using </span>
+              AI and recommendations.
+            </span>
           </motion.h1>
 
           <motion.p
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.75, delay: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className="mt-6 max-w-md text-base leading-relaxed text-muted-atelier sm:text-lg"
+            className="mt-6 max-w-lg text-base leading-relaxed text-muted-atelier sm:text-lg"
           >
-            From the first spark of an idea to content that captivates. Discover
-            a new way to create, transform, and bring your vision to life with
-            AI.
+            Swappy Studio is an AI app for content creators. Create a post,
+            update it with recommendations, predict how it will perform, and
+            scale what works.
           </motion.p>
 
           <motion.div
-            initial={{ opacity: 0, y: 18 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.28, ease: [0.22, 1, 0.36, 1] }}
             className="mt-10 flex flex-wrap items-center gap-3"
           >
             <Link
               href={studioHref}
               className="cta-primary inline-flex items-center gap-2 rounded-xl px-7 py-3.5 text-sm font-semibold tracking-wide"
             >
-              Enter the Studio
+              {isAuthenticated ? "Open the app" : "Start free"}
               <ArrowRight className="h-4 w-4" />
             </Link>
             <a
-              href="#try-score"
+              href="#how-it-works"
               className="cta-ghost inline-flex items-center gap-2 rounded-xl px-7 py-3.5 text-sm font-medium tracking-wide"
             >
-              Play with a demo
+              See how it works
             </a>
           </motion.div>
+
+          <div className="mt-10 md:hidden">
+            <HeroStudioPanel compact />
+          </div>
         </div>
       </div>
     </section>

@@ -45,6 +45,7 @@ async def init_db() -> None:
         ContentScore,
         TrendSignal,
         OAuthState,
+        PhoneOtp,
         AgentThread,
     )
 
@@ -66,6 +67,7 @@ async def init_db() -> None:
                 ContentScore,
                 TrendSignal,
                 OAuthState,
+                PhoneOtp,
                 AgentThread,
             ],
         )

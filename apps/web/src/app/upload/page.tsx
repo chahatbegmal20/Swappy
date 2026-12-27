@@ -244,7 +244,7 @@ function UploadContent() {
   return (
     <StudioShell
       title="Score"
-      subtitle="Upload, tag, and analyze — feel predictive confidence before you publish."
+      subtitle="Upload a draft, add a few details, and get an AI score before you publish."
     >
         {/* Stepper */}
         <div className="mb-10 flex items-center justify-center gap-2">

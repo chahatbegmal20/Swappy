@@ -7,17 +7,23 @@ export function HomeFooter() {
         Swappy Studio
       </p>
       <p className="mt-3 text-sm text-muted-atelier">
-        Creator intelligence today. AI agents tomorrow.
+        Create, update, predict, and scale your content using AI and recommendations.
       </p>
       <p className="mt-6 flex flex-wrap justify-center gap-4 text-sm text-muted-atelier">
         <Link href="/subscriptions" className="hover:text-pearl">
           Plans
         </Link>
-        <Link href="/#experience" className="hover:text-pearl">
-          Experience
+        <Link href="/#how-it-works" className="hover:text-pearl">
+          How it works
         </Link>
         <Link href="/auth/register" className="hover:text-pearl">
           Start free
+        </Link>
+        <Link href="/terms" className="hover:text-pearl">
+          Terms
+        </Link>
+        <Link href="/privacy" className="hover:text-pearl">
+          Privacy
         </Link>
       </p>
       <p className="mt-8 text-xs text-muted-atelier/80">

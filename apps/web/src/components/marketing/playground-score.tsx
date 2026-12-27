@@ -10,7 +10,7 @@ const HOOKS = [
   { id: "trend", label: "Trend ride", base: [88, 82, 79, 85] },
 ];
 
-const METRICS = ["Virality", "Audience fit", "Trend align", "Timing"];
+const METRICS = ["Spread", "Audience fit", "Trend match", "Timing"];
 
 function Ring({
   value,
@@ -102,15 +102,14 @@ export function PlaygroundScore() {
       <div className="relative mx-auto max-w-7xl">
         <div className="max-w-2xl">
           <p className="font-display text-xs tracking-[0.28em] text-champagne uppercase">
-            Try it · Interactive demo
+            Try a sample score
           </p>
           <h2 className="font-display mt-4 text-3xl font-semibold tracking-tight text-pearl sm:text-5xl">
-            Feel a score before you ship.
+            See what an AI score looks like.
           </h2>
           <p className="mt-4 text-base leading-relaxed text-muted-atelier sm:text-lg">
-            Play with hooks and energy — this is a sandbox preview of how
-            Swappy&apos;s intelligence surfaces confidence. Real uploads score
-            inside the studio.
+            Pick a hook and move the energy slider. This demo is only a preview.
+            After you sign in, upload a real draft and Swappy scores that file.
           </p>
         </div>
 
@@ -156,7 +155,7 @@ export function PlaygroundScore() {
               onClick={runPulse}
               className="cta-primary mt-8 inline-flex rounded-xl px-6 py-3 text-sm font-semibold"
             >
-              {running ? "Scoring…" : "Pulse scores"}
+              {running ? "Scoring…" : "Score this sample"}
             </button>
           </div>
 
@@ -172,11 +171,11 @@ export function PlaygroundScore() {
               ))}
             </div>
             <p className="mt-8 text-center text-xs text-muted-atelier">
-              Demo only —{" "}
+              Sample only.{" "}
               <Link href="/auth/register" className="text-champagne hover:underline">
-                upload a real draft
+                Create a free account
               </Link>{" "}
-              for live scoring.
+              to score your own draft.
             </p>
           </div>
         </div>

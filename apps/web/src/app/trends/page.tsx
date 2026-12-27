@@ -199,8 +199,8 @@ function TrendsExplorer() {
 
   return (
     <StudioShell
-      title="Radar"
-      subtitle="Reference trends for what to make next. Public feeds include Google, Reddit, and Hacker News."
+      title="Trends"
+      subtitle="See what people are watching and searching for, then pick a topic for your next post."
       actions={
         <Button
           variant="outline"
@@ -230,7 +230,7 @@ function TrendsExplorer() {
             {googleCount > 0 ? ` · ${googleCount} topics` : ""}
           </p>
           <p className="text-xs text-muted-atelier">
-            Pulled from public trend feeds, including Google. Opens a reference link for the topic — not a raw source dump.
+            Topics from public trend feeds, including Google. Each card opens a reference link.
           </p>
         </div>
         {refreshMutation.isPending && (

@@ -133,8 +133,8 @@ function SettingsContent() {
 
   return (
     <StudioShell
-      title="Atelier"
-      subtitle="Account, preferences, and the fine details of your studio."
+      title="Settings"
+      subtitle="Manage your account, password, and sign-in details."
     >
         {/* Profile Section */}
         <Card className="mb-6">
@@ -230,7 +230,7 @@ function SettingsContent() {
             <p className="text-sm text-muted-atelier">
               {user?.has_password
                 ? "Change the password used for email sign-in."
-                : "Set a password so you can also sign in with email (useful if you joined via Google, Instagram, X, or phone)."}
+                : "Set a password so you can also sign in with email (useful if you joined via Google, TikTok, or phone)."}
             </p>
             {!user?.email && (
               <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
@@ -306,7 +306,7 @@ function SettingsContent() {
                     : tier === "Platinum"
                       ? "Qwen scores trends and the rest of the project, then writes the edit."
                       : tier === "Radiant"
-                        ? "Qwen scores the draft. Agents recommend, edit, and help you scale."
+                        ? "Qwen scores the draft. AI recommends, edits, and helps you grow."
                         : tier === "Business"
                           ? "Qwen scores the brand’s drafts on the weekly studio plan."
                           : tier === "Business Plus"

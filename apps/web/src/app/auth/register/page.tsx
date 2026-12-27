@@ -75,33 +75,33 @@ export default function RegisterPage() {
           </p>
           <div>
             <h2 className="font-display text-4xl font-semibold leading-tight text-pearl xl:text-5xl">
-              Build inside an
+              Create, update, predict
               <br />
-              experience center.
+              and scale with AI.
             </h2>
             <ul className="mt-6 space-y-3 text-sm text-muted-atelier">
               <li className="flex gap-2">
-                <span className="text-champagne">01</span> Score content before it ships
+                <span className="text-champagne">01</span> Create a draft or cut a reel
               </li>
               <li className="flex gap-2">
-                <span className="text-champagne">02</span> Read live market radar
+                <span className="text-champagne">02</span> Update it with AI recommendations
               </li>
               <li className="flex gap-2">
-                <span className="text-champagne">03</span> Create with agents (coming soon)
+                <span className="text-champagne">03</span> Predict the score, then scale what works
               </li>
             </ul>
           </div>
-          <p className="text-xs text-muted-atelier">No credit card. Just craft.</p>
+          <p className="text-xs text-muted-atelier">No credit card needed to start.</p>
         </div>
       </div>
 
       <div className="flex items-center justify-center px-4 py-12 sm:px-8">
         <div className="w-full max-w-md">
           <h1 className="font-display text-3xl font-semibold text-pearl">
-            Create your atelier
+            Create a free account
           </h1>
           <p className="mt-2 text-sm text-muted-atelier">
-            Start free — prediction now, agents next
+            Create, update, predict, and scale your content in one app
           </p>
 
           <div className="mt-8 flex rounded-xl border border-atelier bg-surface p-1">
@@ -183,7 +183,7 @@ export default function RegisterPage() {
                   </select>
                 </div>
                 <Button type="submit" loading={loading} className="w-full" size="lg">
-                  Enter the experience center
+                  Create account
                 </Button>
               </form>
             ) : (
@@ -192,7 +192,7 @@ export default function RegisterPage() {
           </div>
 
           <p className="mt-6 text-center text-sm text-muted-atelier">
-            Already inside?{" "}
+            Already have an account?{" "}
             <Link
               href="/auth/login"
               className="font-medium text-champagne hover:text-champagne-bright"
