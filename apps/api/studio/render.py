@@ -278,16 +278,16 @@ class Renderer:
             spill = "blue" if int(key.color[5:7], 16) > int(key.color[3:5], 16) else "green"
             if key.background_asset_id:
                 back = self._source(key.background_asset_id, "The new background")
-                inputs += (["-loop", "1"] if back.info.kind == "image" else ["-stream_loop", "-1"]) + ffmpeg.input_args(back.path)
+                inputs += (["-loop", "1"] if back.info.kind == "image" else ["-stream_loop", "-1"]) + ["-t", f"{scene.duration + 1:.3f}"] + ffmpeg.input_args(back.path)
                 plate = f"[1:v]fps={self.fps},scale={big[0]}:{big[1]}:force_original_aspect_ratio=increase,crop={big[0]}:{big[1]}[plate]"
             else:
-                plate = f"color=c=0x{key.background_color[1:]}:s={big[0]}x{big[1]}:r={self.fps}[plate]"
+                plate = f"color=c=0x{key.background_color[1:]}:s={big[0]}x{big[1]}:r={self.fps}:d={scene.duration + 1:.3f}[plate]"
             graph += (
                 f",chromakey=0x{key.color[1:]}:{key.similarity:.3f}:0.06,despill=type={spill}[keyed];"
                 f"{plate};[plate][keyed]overlay=shortest=1"
             )
         if still and self.timeline.output == "video":
-            graph += f",loop=loop=-1:size=1:start=0,setpts=N/{self.fps}/TB"
+            graph += f",loop=loop={frames}:size=1:start=0,setpts=N/{self.fps}/TB"
         if moving:
             graph += "," + self._motion(scene.motion, frames)
         look = scene.look or self.timeline.look
@@ -409,7 +409,7 @@ class Renderer:
         def build(out: Path) -> None:
             fmt = ["-ar", str(RATE), "-ac", "2", "-c:a", "pcm_s16le"]
             if not audible:
-                self._run(["-f", "lavfi", "-i", f"anullsrc=r={RATE}:cl=stereo", "-af", f"atrim=end_sample={samples}", *fmt, str(out)])
+                self._run(["-f", "lavfi", "-t", f"{samples / RATE + 1:.3f}", "-i", f"anullsrc=r={RATE}:cl=stereo", "-af", f"atrim=end_sample={samples}", *fmt, str(out)])
                 return
             chain = []
             speed = scene.speed
@@ -427,7 +427,7 @@ class Renderer:
                 chain.append(f"volume={scene.audio.gain_db:.2f}dB")
             length = samples / RATE
             chain += [
-                f"aresample={RATE}", "apad", f"atrim=end_sample={samples}",
+                f"aresample={RATE}", f"apad=whole_len={samples}", f"atrim=end_sample={samples}",
                 "afade=t=in:d=0.006", f"afade=t=out:st={max(0, length - 0.006):.4f}:d=0.006",
             ]
             self._run([
@@ -502,7 +502,7 @@ class Renderer:
             ducked: list[str] = []
             for item, file, length in files:
                 if item.loop and not item.synth:
-                    args += ["-stream_loop", "-1"]
+                    args += ["-stream_loop", "-1", "-t", f"{item.source_in + length + 1:.3f}"]
                 args += ["-i", str(file)]
                 chain = [f"atrim=start={item.source_in if item.asset_id else 0:.3f}:duration={length:.3f}", "asetpts=PTS-STARTPTS", f"aresample={RATE}", "aformat=channel_layouts=stereo"]
                 if item.fade_in:
@@ -515,8 +515,9 @@ class Renderer:
                 (voice if item.role == "voiceover" else ducked if item.duck and (spoken or any(x.role == 'voiceover' for x in items)) else over).append(f"[i{n}]")
                 n += 1
 
+            # Every source has a set length. FFmpeg can spin forever on nested mixes of endless ones.
             def mix(labels: list[str], name: str) -> None:
-                graph.append(f"{''.join(labels)}amix=inputs={len(labels)}:normalize=0:dropout_transition=0,apad,atrim=duration={total:.4f}[{name}]")
+                graph.append(f"{''.join(labels)}amix=inputs={len(labels)}:normalize=0:dropout_transition=0,apad=whole_dur={total:.4f},atrim=duration={total:.4f}[{name}]")
 
             mix(voice, "speech")
             parts = ["[speech]"]
