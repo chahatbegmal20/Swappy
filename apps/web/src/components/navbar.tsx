@@ -8,6 +8,7 @@ import {
   Upload,
   TrendingUp,
   Sparkles,
+  Clapperboard,
   Scissors,
   Crown,
   LogOut,
@@ -21,6 +22,7 @@ import { cn } from "@/lib/utils";
 
 const appLinks = [
   { href: "/dashboard", label: "Home", icon: BarChart3 },
+  { href: "/studio", label: "Studio", icon: Clapperboard },
   { href: "/upload", label: "Score", icon: Upload },
   { href: "/trends", label: "Trends", icon: TrendingUp },
   { href: "/editor", label: "Editor", icon: Scissors },
@@ -37,7 +39,9 @@ const marketingLinks = [
 ];
 
 export function Navbar() {
-  const { user, isAuthenticated, logout } = useAuthStore();
+  const { user, isAuthenticated, authChecked, logout } = useAuthStore();
+  // The server has no session, so wait until the token check finishes before choosing a nav.
+  const signedIn = authChecked && isAuthenticated;
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -63,7 +67,7 @@ export function Navbar() {
           <span className="text-champagne">Studio</span>
         </Link>
 
-        {isAuthenticated ? (
+        {signedIn ? (
           <nav className="hidden items-center gap-1 md:flex">
             {appLinks.map(({ href, label, icon: Icon }) => (
               <Link
@@ -96,7 +100,7 @@ export function Navbar() {
         )}
 
         <div className="hidden items-center gap-3 md:flex">
-          {isAuthenticated ? (
+          {signedIn ? (
             <>
               <div className="flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-champagne text-sm font-semibold text-canvas">
@@ -145,7 +149,7 @@ export function Navbar() {
 
       {mobileOpen && (
         <div className="border-t border-atelier px-4 pb-4 pt-2 md:hidden">
-          {isAuthenticated ? (
+          {signedIn ? (
             <nav className="flex flex-col gap-1">
               {appLinks.map(({ href, label, icon: Icon }) => (
                 <Link
@@ -180,7 +184,7 @@ export function Navbar() {
           )}
 
           <div className="mt-3 flex flex-col gap-2 border-t border-atelier pt-3">
-            {isAuthenticated ? (
+            {signedIn ? (
               <>
                 <div className="flex items-center gap-2 px-3 py-2">
                   <div className="flex h-8 w-8 items-center justify-center rounded-full bg-champagne text-sm font-semibold text-canvas">

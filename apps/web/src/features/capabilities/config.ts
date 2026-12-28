@@ -57,6 +57,14 @@ export const CAPABILITIES: Capability[] = [
     href: "/agents",
   },
   {
+    id: "studio-make",
+    title: "Prompt-driven Studio",
+    description:
+      "Describe a video or photo, upload your own files, and change the result in plain language.",
+    status: "available",
+    href: "/studio",
+  },
+  {
     id: "editor",
     title: "Reel editor",
     description:

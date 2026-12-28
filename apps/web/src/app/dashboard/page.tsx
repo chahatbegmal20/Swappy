@@ -188,6 +188,7 @@ function DashboardContent() {
       </section>
 
       <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Lane title="Studio" body="Describe a video or photo, then change it by saying what you want." href="/studio" live />
         <Lane title="Score" body="Upload a draft and get an AI score." href="/upload" live />
         <Lane title="Editor" body="Cut, merge, and add a song to a reel." href="/editor" live />
         <Lane title="Trends" body="See what people are watching before you post." href="/trends" live />

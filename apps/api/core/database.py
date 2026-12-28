@@ -48,6 +48,7 @@ async def init_db() -> None:
         PhoneOtp,
         AgentThread,
     )
+    from apps.api.studio.documents import STUDIO_DOCUMENTS
 
     logger.info(
         "Connecting to MongoDB db=%s python=%s",
@@ -69,6 +70,7 @@ async def init_db() -> None:
                 OAuthState,
                 PhoneOtp,
                 AgentThread,
+                *STUDIO_DOCUMENTS,
             ],
         )
     except Exception as exc:

@@ -242,7 +242,7 @@ class ApiClient {
     return this.token;
   }
 
-  private async request<T>(
+  async request<T>(
     path: string,
     options: RequestInit = {},
   ): Promise<T> {

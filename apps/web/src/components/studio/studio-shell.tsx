@@ -7,6 +7,7 @@ import {
   Upload,
   TrendingUp,
   Sparkles,
+  Clapperboard,
   Scissors,
   Crown,
   Settings,
@@ -26,6 +27,12 @@ const LANES: {
     label: "Home",
     hint: "Overview",
     icon: LayoutDashboard,
+  },
+  {
+    href: "/studio",
+    label: "Studio",
+    hint: "Make",
+    icon: Clapperboard,
   },
   {
     href: "/upload",
@@ -78,9 +85,11 @@ export function StudioShell({
 }) {
   const pathname = usePathname();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const lanes = isAuthenticated
-    ? LANES
-    : LANES.filter((lane) => lane.href !== "/trends");
+  const authChecked = useAuthStore((s) => s.authChecked);
+  // Match the server until the session is known, then hide Trends for signed-out visitors.
+  const lanes = authChecked && !isAuthenticated
+    ? LANES.filter((lane) => lane.href !== "/trends")
+    : LANES;
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-canvas">
