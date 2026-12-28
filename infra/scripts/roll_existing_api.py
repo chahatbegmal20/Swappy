@@ -1,7 +1,7 @@
 """Point the already-running API service at a new image.
 
 Does not create a cluster, service, or load balancer, and does not raise
-desiredCount. The replacement stays at one task so a second task is not billed.
+desiredCount. The service keeps its own deployment settings.
 """
 from __future__ import annotations
 
@@ -46,10 +46,10 @@ def aws(*args: str) -> dict:
         denied = "AccessDenied" in proc.stderr or "AccessDeniedException" in proc.stderr
         if denied and args[:2] == ("ecs", "list-clusters"):
             print(
-                "Image is in ECR. This GitHub user cannot list ECS clusters, "
+                "::error::Image is in ECR. This GitHub user cannot list ECS clusters, "
                 "so the running service was left unchanged."
             )
-            raise SystemExit(0)
+            raise SystemExit(1)
         raise SystemExit(proc.returncode)
     if not proc.stdout.strip():
         return {}
@@ -80,7 +80,8 @@ def main() -> None:
             if desired < 1:
                 print(f"skip {service.get('serviceName')} desired={desired}")
                 continue
-            task_arn = service["taskDefinition"]
+            # ECS Express services only report the task definition on their deployments.
+            task_arn = service.get("taskDefinition") or service["deployments"][0]["taskDefinition"]
             task = aws("ecs", "describe-task-definition", "--task-definition", task_arn)[
                 "taskDefinition"
             ]
@@ -92,9 +93,10 @@ def main() -> None:
                     continue
                 matched = True
                 container["image"] = IMAGE
-                env = [item for item in (container.get("environment") or []) if item.get("name") != "GROQ_API_KEY"]
+                env = list(container.get("environment") or [])
                 secret_names = {item.get("name") for item in (container.get("secrets") or [])}
                 if GROQ_KEY and "GROQ_API_KEY" not in secret_names:
+                    env = [item for item in env if item.get("name") != "GROQ_API_KEY"]
                     env.append({"name": "GROQ_API_KEY", "value": GROQ_KEY})
                 container["environment"] = env
             if not matched:
@@ -118,8 +120,6 @@ def main() -> None:
                 new_arn,
                 "--desired-count",
                 str(desired),
-                "--deployment-configuration",
-                "minimumHealthyPercent=0,maximumPercent=100",
             )
             print(
                 f"rolled {service['serviceName']} desired={desired} image={IMAGE.split('/')[-1]}"
