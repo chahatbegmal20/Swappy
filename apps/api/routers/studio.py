@@ -1,6 +1,7 @@
 """Studio API. Every route checks that the caller owns the project."""
 from __future__ import annotations
 
+import re
 from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
@@ -8,7 +9,8 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from apps.api.core.security import get_current_user
-from apps.api.models.database import User
+from apps.api.models.database import User, utcnow
+from apps.api.services import subscription_service
 from apps.api.studio import ffmpeg, generate, jobs, llm, looks, patches, policy, projects, sound, store, text
 from apps.api.studio.config import studio_settings
 from apps.api.studio.documents import StudioAsset, StudioJob, StudioProject, StudioVersion
@@ -206,12 +208,21 @@ async def delete_asset(project_id: str, asset_id: str, user: User = Depends(get_
 @router.post("/projects/{project_id}/messages")
 async def send_message(project_id: str, body: Message, user: User = Depends(get_current_user)) -> dict[str, Any]:
     project = await projects.owned_project(user, project_id)
+    text = body.text.strip()
+    plain = re.sub(r"[^a-z ]", "", text.lower()).strip()
+    counts = plain not in {"undo", "undo that", "go back", "revert", "revert that", "redo", "redo that"}
+    if counts and subscription_service.groq_access(user) == "locked":
+        subscription_service.require_groq_access(user, project_id=project_id)
     try:
-        version = await projects.converse(user, project, body.text.strip())
+        version = await projects.converse(user, project, text)
     except policy.PolicyError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except (patches.EditError, MediaError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if counts:
+        subscription_service.consume_trial_prompt(user)
+        user.updated_at = utcnow()
+        await user.save()
     await _preview(project, version)
     return await _state(project)
 

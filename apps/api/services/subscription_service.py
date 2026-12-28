@@ -1,7 +1,7 @@
 """Studio subscriptions.
 
-The first two AI recommendations or edits are free.
-After that the account needs a weekly plan:
+Each free or Silver account gets 2 AI prompts a month.
+After that the account can wait until next month, or choose a weekly plan:
 
 - silver: in-house model for trends and the rest of the score, with those 2 free AI uses included
 - platinum, radiant, studio, house: Qwen reads trends and every other score
@@ -55,9 +55,30 @@ def normalize_plan(user: User) -> str:
     return plan
 
 
+def trial_month() -> str:
+    return utcnow().strftime("%Y-%m")
+
+
+def trial_uses(user: User) -> int:
+    """Uses count only inside the current UTC month."""
+    if (getattr(user, "agent_trial_month", None) or "") != trial_month():
+        return 0
+    return int(getattr(user, "agent_trial_uses", 0) or 0)
+
+
 def trials_remaining(user: User) -> int:
-    used = int(getattr(user, "agent_trial_uses", 0) or 0)
-    return max(0, TRIAL_LIMIT - used)
+    return max(0, TRIAL_LIMIT - trial_uses(user))
+
+
+def consume_trial_prompt(user: User) -> None:
+    """Spend one free prompt. Paid Groq plans are not counted here."""
+    if groq_access(user) != "trial":
+        return
+    month = trial_month()
+    if (getattr(user, "agent_trial_month", None) or "") != month:
+        user.agent_trial_uses = 0
+        user.agent_trial_month = month
+    user.agent_trial_uses = int(user.agent_trial_uses or 0) + 1
 
 
 def uses_qwen_analysis(user: User) -> bool:
@@ -80,13 +101,14 @@ def status_for(user: User) -> dict[str, Any]:
     country = (getattr(user, "subscription_country", None) or "US").upper()
     if country not in COUNTRY_CODES:
         country = "US"
-    used = int(getattr(user, "agent_trial_uses", 0) or 0)
+    used = trial_uses(user)
     return {
         "plan": plan,
         "country": country,
         "trial_limit": TRIAL_LIMIT,
         "trial_uses": used,
         "trials_remaining": trials_remaining(user),
+        "trial_month": trial_month(),
         "groq_access": groq_access(user),
     }
 
@@ -97,14 +119,16 @@ def require_groq_access(user: User, *, project_id: str | None) -> str:
         plan = normalize_plan(user)
         if plan == "silver":
             detail = (
-                "Your 2 free AI recommendations and edits are complete. "
-                "Silver keeps the in-house scorer with you. Choose Platinum, "
-                "Radiant, or a Business plan to keep creating."
+                "You've used your 2 free prompts for this month. "
+                "Silver keeps the in-house scorer with you. Choose Radiant, "
+                "the highest Individual plan, or Business Plus, the highest "
+                "Business plan, to keep creating. Or wait until next month."
             )
         else:
             detail = (
-                "Your 2 free AI recommendations and edits are complete. "
-                "Choose an Individual or Business plan on Subscriptions to continue."
+                "You've used your 2 free prompts for this month. "
+                "Choose Radiant, the highest Individual plan, or Business Plus, "
+                "the highest Business plan, to keep creating. Or wait until next month."
             )
         raise HTTPException(status_code=status.HTTP_402_PAYMENT_REQUIRED, detail=detail)
     _ = project_id

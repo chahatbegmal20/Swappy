@@ -847,7 +847,7 @@ async def chat(
             image_mime=image_mime,
         )
         if access == "trial":
-            user.agent_trial_uses = int(user.agent_trial_uses or 0) + 1
+            subscription_service.consume_trial_prompt(user)
         await bump_daily_quota(user)
 
     project_id = state.get("project_id")
