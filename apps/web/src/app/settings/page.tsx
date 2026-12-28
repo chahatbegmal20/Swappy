@@ -302,7 +302,7 @@ function SettingsContent() {
                 </div>
                 <p className="mt-1 text-sm text-muted-atelier">
                   {tier === "Silver"
-                    ? "In-house scores for trends and the rest of the draft, with 2 free AI recommendations and edits included."
+                    ? "In-house scores for trends and the rest of the draft, with 2 free prompts refreshed every 28 days."
                     : tier === "Platinum"
                       ? "Qwen scores trends and the rest of the project, then writes the edit."
                       : tier === "Radiant"
@@ -311,7 +311,7 @@ function SettingsContent() {
                           ? "Qwen scores the brand’s drafts on the weekly studio plan."
                           : tier === "Business Plus"
                             ? "Qwen scores the content line on the fuller weekly plan."
-                            : "2 free AI recommendations and edits, then Individual or Business."}
+                            : "2 free prompts every 28 days, then Radiant or Business Plus, or wait for the refresh."}
                 </p>
               </div>
               <Link href="/subscriptions">

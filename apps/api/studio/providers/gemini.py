@@ -13,17 +13,30 @@ BASE = "https://generativelanguage.googleapis.com/v1beta/interactions"
 HOSTS = ("generativelanguage.googleapis.com", "storage.googleapis.com")
 
 
+def _wants_dialogue(prompt: str) -> bool:
+    text = prompt.lower()
+    return any(token in text for token in ("dialogue", "says:", "says ", "speaking", "speaks ", '"', "“"))
+
+
 def build_body(endpoint: str, r: GenRequest) -> dict[str, Any]:
     parts: list[dict[str, Any]] = []
     for path, mime in r.references[:1]:
         parts.append({
             "type": mime.split("/")[0], "mime_type": mime, "data": base64.b64encode(path.read_bytes()).decode(),
         })
-    text = r.prompt if r.task == "video_edit" else f"{r.prompt} In a single continuous shot, no scene cuts. No dialogue."
+    if r.task == "video_edit":
+        text = r.prompt
+    else:
+        text = f"{r.prompt} In a single continuous shot, no scene cuts."
+        if not _wants_dialogue(r.prompt):
+            text += " No dialogue."
     parts.append({"type": "text", "text": text})
     output: dict[str, Any] = {"type": "video", "resolution": r.resolution}
     if r.task != "video_edit":
         output |= {"aspect_ratio": r.aspect, "duration": f"{r.seconds}s"}
+    # 1080p files are often larger than 4MB, so ask Gemini to host the file.
+    if r.resolution in {"1080p", "4k"}:
+        output["delivery"] = "uri"
     # Background work can be polled again after a restart, so a crash doesn't pay twice.
     return {"model": endpoint, "input": parts, "response_format": output, "background": True, "store": True}
 

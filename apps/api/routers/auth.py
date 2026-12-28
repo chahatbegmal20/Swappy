@@ -202,6 +202,7 @@ async def _find_or_create_social_user(
             name=name,
             auth_provider=provider,
             avatar_url=avatar,
+            agent_trial_started_at=utcnow(),
         )
         await user.insert()
 
@@ -345,6 +346,7 @@ async def register(body: UserRegister):
         auth_provider="email",
         region=body.region,
         language=body.language,
+        agent_trial_started_at=utcnow(),
     )
     await user.insert()
 
@@ -715,6 +717,7 @@ async def phone_verify(body: PhoneVerifyRequest):
             phone=phone,
             name=f"User {phone[-4:]}",
             auth_provider="phone",
+            agent_trial_started_at=utcnow(),
         )
         await user.insert()
     elif user.phone != phone:

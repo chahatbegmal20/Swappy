@@ -145,13 +145,13 @@ function AgentsContent() {
   const usageLabel = paid
     ? `${statusQuery.data?.plan || access} · ${remaining ?? "—"} left today`
     : typeof trialsLeft === "number"
-      ? `${trialsLeft} free AI recommendations and edits left`
-      : "2 free AI recommendations and edits";
+      ? `${trialsLeft} free prompts left in this 28-day period`
+      : "2 free prompts, refreshed every 28 days";
 
   return (
     <StudioShell
       title="AI help"
-      subtitle="Ask for a hook, caption, script, or next edit. 2 free AI recommendations and edits are included."
+      subtitle="Ask for a hook, caption, script, or next edit. 2 free prompts are included, and they refresh every 28 days."
       actions={
         <div className="flex items-center gap-2">
           <button
@@ -190,11 +190,11 @@ function AgentsContent() {
 
       {locked && (
         <div className="mb-6 rounded-2xl border border-champagne/30 bg-champagne/10 px-4 py-3 text-sm text-pearl">
-          Your 2 free AI recommendations and edits are complete.{" "}
+          You&apos;ve used your 2 free prompts for this 28-day period.{" "}
           <Link href="/subscriptions" className="text-champagne underline-offset-2 hover:underline">
-            Choose Individual or Business
-          </Link>{" "}
-          to keep recommending and editing.
+            Choose Radiant or Business Plus
+          </Link>
+          , or wait until they refresh.
         </div>
       )}
 

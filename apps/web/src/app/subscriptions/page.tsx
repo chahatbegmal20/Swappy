@@ -64,7 +64,7 @@ function SubscriptionsContent() {
   return (
     <StudioShell
       title="Plans"
-      subtitle="2 free AI recommendations and edits. Then choose Individual or Business, priced per week."
+      subtitle="2 free prompts at signup, refreshed every 28 days. Then choose Radiant or Business Plus, or wait for the refresh."
     >
       <section className="mb-8 overflow-hidden rounded-[1.75rem] border border-atelier bg-surface">
         <div className="grid gap-6 p-6 sm:p-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(240px,0.7fr)] lg:items-end">
@@ -74,13 +74,13 @@ function SubscriptionsContent() {
             </p>
             <h2 className="font-display mt-2 text-2xl text-pearl sm:text-3xl">
               {typeof trialsLeft === "number"
-                ? `${trialsLeft} of 2 free AI recommendations and edits left`
-                : "2 free AI recommendations and edits"}
+                ? `${trialsLeft} of 2 free prompts left in this 28-day period`
+                : "2 free prompts, refreshed every 28 days"}
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-atelier">
-              Start with 2 free AI recommendations and edits. Individual plans
-              keep a personal studio. Business runs from the local equivalent of
-              $79 to $159 a week.
+              A new account starts with 2 free prompts. They refresh every 28
+              days. After that, choose Radiant, the highest Individual plan, or
+              Business Plus, the highest Business plan, or wait for the refresh.
             </p>
           </div>
           <label className="space-y-1.5">

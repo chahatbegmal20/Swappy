@@ -31,7 +31,11 @@ GUARD = (
 
 
 def allowed(user: User) -> bool:
-    return bool(settings.resolve_agent_api_key()) and subscription_service.groq_access(user) != "locked"
+    if not settings.resolve_agent_api_key():
+        return False
+    # The prompt for this request is reserved before the model runs. The last free
+    # prompt must still be allowed to finish that request.
+    return subscription_service.groq_access(user) != "locked" or subscription_service.trial_reserved.get()
 
 
 def _strict(node: Any) -> Any:
@@ -49,8 +53,6 @@ def _strict(node: Any) -> Any:
 
 
 async def _spend_turn(user: User) -> None:
-    if subscription_service.groq_access(user) == "trial":
-        user.agent_trial_uses = int(user.agent_trial_uses or 0) + 1
     await agent_service.bump_daily_quota(user)
 
 

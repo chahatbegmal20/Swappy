@@ -27,8 +27,15 @@ export function Library() {
     setError("");
     try {
       const { project } = await studio.create("economy");
-      // If planning fails the project still opens, and the conversation can carry on there.
-      if (prompt) await studio.message(project.id, prompt).catch(() => undefined);
+      if (prompt) {
+        try {
+          await studio.message(project.id, prompt);
+        } catch (e) {
+          setError(e instanceof Error ? e.message : "The plan couldn't be started.");
+          setBusy("");
+          return;
+        }
+      }
       router.push(`/studio/${project.id}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "The project couldn't be started.");

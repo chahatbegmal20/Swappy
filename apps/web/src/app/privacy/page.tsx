@@ -41,7 +41,7 @@ export default function PrivacyPage() {
           <li>To create and secure your account.</li>
           <li>To score content, show trends, and run the studio features you use.</li>
           <li>To remember your projects, uploads, and agent chat.</li>
-          <li>To apply plan limits, including 2 free AI recommendations and edits.</li>
+          <li>To apply plan limits, including 2 free prompts refreshed every 28 days.</li>
         </ul>
       </section>
 

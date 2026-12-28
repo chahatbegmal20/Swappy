@@ -300,6 +300,15 @@ async def test_fal_contract(monkeypatch, files):
 async def test_gemini_contract(monkeypatch):
     body = gemini.build_body("gemini-omni-1.2-flash", request("text_to_video"))
     assert body["response_format"] == {"type": "video", "resolution": "720p", "aspect_ratio": "9:16", "duration": "5s"} and body["background"] and body["store"]
+    spoken_request = request("text_to_video")
+    spoken_request.prompt = 'A presenter says: "Welcome to Melbourne."'
+    spoken = gemini.build_body("gemini-omni-1.2-flash", spoken_request)
+    assert "No dialogue" not in spoken["input"][-1]["text"]
+    silent = gemini.build_body("gemini-omni-1.2-flash", request("text_to_video"))
+    assert silent["input"][-1]["text"].endswith("No dialogue.")
+    hd = request("text_to_video")
+    hd.resolution = "1080p"
+    assert gemini.build_body("gemini-omni-1.2-flash", hd)["response_format"]["delivery"] == "uri"
     replies = iter([
         {"id": "v1_a", "status": "in_progress"}, {"id": "v1_a", "status": "in_progress"},
         {"status": "completed", "steps": [{"type": "model_output", "content": [{"type": "video", "data": "AAAA"}]}]}, {"status": "completed", "steps": []},

@@ -208,6 +208,15 @@ async def say(project: StudioProject, role: str, text: str) -> None:
 # -- planning and editing ---------------------------------------------------
 
 
+async def needs_transcription(project_id: str, only: Optional[set[str]] = None) -> bool:
+    """True when a spoken clip still has no transcript."""
+    for asset in await list_assets(project_id):
+        spoken = asset.info.has_audio and asset.role in {"footage", "voiceover"} and (only is None or asset.id in only)
+        if spoken and asset.transcript is None:
+            return True
+    return False
+
+
 async def ensure_words(user: User, project_id: str, only: Optional[set[str]] = None) -> bool:
     """Transcribe clips that have speech and no transcript yet. False if any couldn't be done."""
     complete = True
@@ -343,11 +352,11 @@ async def converse(user: User, project: StudioProject, text: str) -> StudioVersi
     current = await head(project)
     plain = re.sub(r"[^a-z ]", "", text.lower()).strip()
     await say(project, "user", text)
-    if current and plain in {"undo", "undo that", "go back", "revert", "revert that"}:
+    if plain in {"undo", "undo that", "go back", "revert", "revert that"}:
         version = await undo(project)
         await say(project, "studio", f"Back to version {version.number}.")
         return version
-    if current and plain in {"redo", "redo that"}:
+    if plain in {"redo", "redo that"}:
         version = await redo(project)
         await say(project, "studio", f"Forward to version {version.number}.")
         return version
