@@ -4,8 +4,9 @@ import { useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, ArrowUp, Clapperboard, FolderOpen, ImageIcon, Plus, ScanSearch, Scissors, Sparkles, Trash2, Upload, Video, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUp, Clapperboard, FolderOpen, ImageIcon, MessageSquare, Plus, ScanSearch, Scissors, Sparkles, Trash2, Upload, Video, type LucideIcon } from "lucide-react";
 import { StudioShell } from "@/components/studio/studio-shell";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { mediaUrl, studio } from "./client";
 import "./studio.css";
@@ -22,7 +23,7 @@ const STATUS: Record<ProjectRow["status"], [string, string]> = {
 type Intent = "upload" | "clips" | "analyse";
 const INTENT: Record<Intent, string> = { upload: "Upload and edit", clips: "Repurpose a video", analyse: "Analyse content" };
 
-export function Library() {
+export function Library({ start }: { start?: string }) {
   const router = useRouter();
   const client = useQueryClient();
   const { data: caps } = useCapabilities();
@@ -31,9 +32,15 @@ export function Library() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [deleting, setDeleting] = useState<ProjectRow | null>(null);
-  const [opening, setOpening] = useState(false);
-  const [intent, setIntent] = useState<Intent | null>(null);
+  const [opening, setOpening] = useState<"open" | "help" | null>(start === "help" ? "help" : null);
+  const [intent, setIntent] = useState<Intent | null>(start === "upload" || start === "clips" || start === "analyse" ? start : null);
   const [files, setFiles] = useState<File[]>([]);
+  const [seen, setSeen] = useState(start);
+  if (start !== seen) {
+    setSeen(start);
+    if (start === "help") setOpening("help");
+    if (start === "upload" || start === "clips" || start === "analyse") setIntent(start);
+  }
   const [progress, setProgress] = useState<{ name: string; f: number } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const off = !!busy || (caps ? !caps.storage : false);
@@ -72,6 +79,15 @@ export function Library() {
     });
   }
 
+  function close() {
+    if (busy) return;
+    setIntent(null);
+    setOpening(null);
+    setError("");
+    // Drop the entry point so a refresh doesn't reopen it.
+    if (start) window.history.replaceState(null, "", "/studio");
+  }
+
   function choose(i: Intent) {
     setIntent(i);
     setFiles([]);
@@ -102,11 +118,12 @@ export function Library() {
     { label: "Create with AI", icon: Sparkles, run: () => fresh("create"), key: "create" },
     { label: "Upload and edit", icon: Upload, run: () => choose("upload") },
     { label: "New project", icon: Plus, run: () => fresh(), key: "new" },
-    { label: "Open project", icon: FolderOpen, run: () => setOpening(true) },
+    { label: "Open project", icon: FolderOpen, run: () => setOpening("open") },
     { label: "Generate video", icon: Video, run: () => fresh("video"), key: "video" },
     { label: "Generate image", icon: ImageIcon, run: () => fresh("image"), key: "image" },
     { label: "Repurpose", icon: Scissors, run: () => choose("clips") },
     { label: "Analyse", icon: ScanSearch, run: () => choose("analyse") },
+    { label: "AI Help", icon: MessageSquare, run: () => setOpening("help") },
   ];
   const d = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
 
@@ -156,7 +173,7 @@ export function Library() {
             ))}
           </div>
           {caps && !caps.storage && <p role="status" className="mt-6 text-sm text-[var(--st-accent)]">The Studio isn&apos;t set up on this server yet.</p>}
-          {error && !intent && <p role="alert" className="mt-6 text-sm text-[#e0a0a0]">{error}</p>}
+          {error && !intent && !opening && <p role="alert" className="mt-6 text-sm text-[#e0a0a0]">{error}</p>}
         </section>
 
         {recent && (
@@ -209,7 +226,7 @@ export function Library() {
         </section>
 
         {intent && (
-          <Modal title={INTENT[intent]} onClose={() => !busy && setIntent(null)}>
+          <Modal title={INTENT[intent]} onClose={close}>
             <div className="space-y-4 p-5">
               <input ref={picker} type="file" hidden multiple={intent === "upload"} accept={intent === "clips" ? "video/*" : "image/*,video/*"} onChange={(e) => { setFiles([...(e.target.files ?? [])]); e.target.value = ""; }} />
               <button
@@ -236,9 +253,9 @@ export function Library() {
                   )}
                 </div>
               )}
-              {intent === "analyse" && !files.length && rows.some((p) => p.status !== "empty") && (
-                <select aria-label="Analyse an existing project" className="st-input" value="" onChange={(e) => e.target.value && router.push(`/studio/${e.target.value}?start=analyse`)}>
-                  <option value="">Or analyse an existing project…</option>
+              {intent !== "clips" && !files.length && rows.some((p) => p.status !== "empty") && (
+                <select aria-label={intent === "analyse" ? "Analyse an existing project" : "Edit an existing project"} className="st-input" value="" onChange={(e) => e.target.value && router.push(`/studio/${e.target.value}${intent === "analyse" ? "?start=analyse" : ""}`)}>
+                  <option value="">{intent === "analyse" ? "Or analyse an existing project…" : "Or edit an existing project…"}</option>
                   {rows.filter((p) => p.status !== "empty").map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
                 </select>
               )}
@@ -247,12 +264,21 @@ export function Library() {
         )}
 
         {opening && (
-          <Modal title="Open project" onClose={() => setOpening(false)}>
-            {!rows.length ? <p className="p-6 text-sm text-[var(--st-mute)]">No projects yet.</p> : (
+          <Modal title={opening === "help" ? "AI Help" : "Open project"} onClose={close}>
+            {opening === "help" && (
+              <div className="space-y-3 border-b border-[var(--st-line)] p-5">
+                <p className="text-sm leading-relaxed text-[var(--st-mute)]">
+                  Ask for hooks, captions, ideas or edits.{rows.length > 0 && " Pick a project below to work on it together."}
+                </p>
+                <Btn tone="primary" className="w-full" loading={busy === "help"} disabled={off} onClick={() => fresh("help")}>Start a new conversation</Btn>
+                {error && <p role="alert" className="text-xs text-[#e0a0a0]">{error}</p>}
+              </div>
+            )}
+            {projects.isLoading ? <p className="p-6 text-sm text-[var(--st-mute)]">Loading your projects…</p> : !rows.length ? (opening === "open" && <p className="p-6 text-sm text-[var(--st-mute)]">No projects yet.</p>) : (
               <ul className="p-2">
                 {rows.map((p) => (
                   <li key={p.id}>
-                    <Link href={`/studio/${p.id}`} className="flex items-center gap-3 rounded-xl p-2 hover:bg-[var(--st-raise)]">
+                    <Link href={`/studio/${p.id}${opening === "help" ? "?start=help" : ""}`} className="flex items-center gap-3 rounded-xl p-2 hover:bg-[var(--st-raise)]">
                       <Cover p={p} className="h-10 w-10 shrink-0 rounded-lg" />
                       <span className="min-w-0 flex-1 truncate text-sm">{p.title}</span>
                       <span className="text-xs text-[var(--st-mute)]">{when(p.updated_at)}</span>
@@ -261,6 +287,7 @@ export function Library() {
                 ))}
               </ul>
             )}
+            {opening === "help" && <EarlierChat />}
           </Modal>
         )}
 
@@ -290,6 +317,33 @@ export function Library() {
         )}
       </div>
     </StudioShell>
+  );
+}
+
+/** The conversation saved by the old AI help page stays readable here. */
+function EarlierChat() {
+  const client = useQueryClient();
+  const thread = useQuery({ queryKey: ["agent-thread"], queryFn: () => api.getAgentThread(), retry: false });
+  const [error, setError] = useState("");
+  const messages = thread.data?.messages ?? [];
+  if (!messages.length) return null;
+  const fail = (e: unknown) => setError(e instanceof Error ? e.message : "That didn't work.");
+  return (
+    <details className="border-t border-[var(--st-line)] px-5 py-4 text-sm">
+      <summary className="cursor-pointer text-[var(--st-soft)]">Earlier AI help conversation</summary>
+      <div className="mt-3 space-y-3">
+        {messages.map((m, i) => (
+          <div key={i} className={cn("whitespace-pre-wrap break-words text-[13px] leading-relaxed", m.role === "user" ? "rounded-xl bg-[var(--st-raise)] px-3 py-2" : "text-[var(--st-soft)]")}>
+            {m.content}
+            {m.file_id && (
+              <Btn size="sm" className="mt-2 flex" onClick={() => api.downloadAgentFile(m.file_id || "", m.filename || "upload").catch(fail)}>Download upload</Btn>
+            )}
+          </div>
+        ))}
+        {error && <p role="alert" className="text-xs text-[#e0a0a0]">{error}</p>}
+        <Btn size="sm" tone="ghost" onClick={() => window.confirm("Clear this earlier conversation?") && api.clearAgentThread().then((t) => client.setQueryData(["agent-thread"], t)).catch(fail)}>Clear</Btn>
+      </div>
+    </details>
   );
 }
 

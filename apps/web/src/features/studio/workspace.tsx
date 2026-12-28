@@ -80,7 +80,7 @@ function Loaded({ api, state }: { api: StudioApi; state: StudioState }) {
     v: start === "image" ? { kind: "text_to_image", aspect: "4:5" } : start === "video" ? { kind: "text_to_video" } : start === "create" ? { kind: "sequence", seconds: 15 } : null,
   }));
   const [side, setSide] = useState<SideId>(start === "analyse" && (state.analyses.length > 0 || state.jobs.some((j) => j.kind === "analyse")) ? "insights" : "help");
-  const [pane, setPane] = useState<"stage" | "tools" | "side">(start === "video" || start === "image" || start === "create" || start === "clips" || start === "analyse" ? "tools" : "stage");
+  const [pane, setPane] = useState<"stage" | "tools" | "side">(start === "video" || start === "image" || start === "create" || start === "clips" || start === "analyse" ? "tools" : start === "help" ? "side" : "stage");
   const [dialog, setDialog] = useState<DialogId>(null);
   const [selection, setSelection] = useState<Selection>(null);
   const [mode, setMode] = useState<"live" | "render">("live");

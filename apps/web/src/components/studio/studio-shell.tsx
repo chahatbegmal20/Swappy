@@ -4,11 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
-  Upload,
   TrendingUp,
-  Sparkles,
   Clapperboard,
-  Scissors,
   Crown,
   Settings,
   type LucideIcon,
@@ -31,32 +28,14 @@ const LANES: {
   {
     href: "/studio",
     label: "Studio",
-    hint: "Make",
+    hint: "Create, edit, analyse",
     icon: Clapperboard,
-  },
-  {
-    href: "/upload",
-    label: "Score",
-    hint: "Draft",
-    icon: Upload,
   },
   {
     href: "/trends",
     label: "Trends",
     hint: "Topics",
     icon: TrendingUp,
-  },
-  {
-    href: "/editor",
-    label: "Editor",
-    hint: "Cut",
-    icon: Scissors,
-  },
-  {
-    href: "/agents",
-    label: "AI help",
-    hint: "Ask",
-    icon: Sparkles,
   },
   {
     href: "/subscriptions",

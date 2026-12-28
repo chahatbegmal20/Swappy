@@ -207,7 +207,7 @@ function SubscriptionsContent() {
           Weekly prices follow the 15 creator markets above and stay in local currency.
           Choosing a plan turns it on for this account. Card checkout is not
           connected yet, so this does not charge a card.{" "}
-          <Link href="/agents" className="text-pearl underline-offset-2 hover:underline">
+          <Link href="/studio?start=help" className="text-pearl underline-offset-2 hover:underline">
             Open AI help
           </Link>
         </span>

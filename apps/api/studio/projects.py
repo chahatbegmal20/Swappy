@@ -374,7 +374,7 @@ async def apply_ops(user: User, project: StudioProject, version: StudioVersion, 
     return await commit(project, outcome.timeline, summary, [o.model_dump() for o in ops]), outcome
 
 
-async def converse(user: User, project: StudioProject, text: str) -> StudioVersion:
+async def converse(user: User, project: StudioProject, text: str) -> StudioVersion | None:
     """Handle one message. Records both sides of the conversation and returns the current version."""
     policy.check_prompt(text)
     current = await head(project)
@@ -388,6 +388,12 @@ async def converse(user: User, project: StudioProject, text: str) -> StudioVersi
         version = await redo(project)
         await say(project, "studio", f"Forward to version {version.number}.")
         return version
+
+    from apps.api.studio import agent
+
+    if current is None and agent.wants_advice(text, following=len(project.messages) > 1):
+        await agent.advise(user, project, text)
+        return None
 
     if current is None or re.search(r"\b(start over|start again|new plan|from scratch)\b", text, re.I):
         timeline, brief, notes = await plan(user, project, text)
@@ -410,8 +416,6 @@ async def converse(user: User, project: StudioProject, text: str) -> StudioVersi
         await say(project, "studio", " ".join(_sentence(part) for part in [*reply, *notes]),
                   **({"model": done["model_label"], "provider": done["provider_label"]} if done else {}))
         return version
-
-    from apps.api.studio import agent
 
     if project.pending_action:
         await touch(project, pending_action=None)

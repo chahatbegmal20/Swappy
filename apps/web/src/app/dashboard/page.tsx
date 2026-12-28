@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Upload,
   Plus,
@@ -23,7 +23,7 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-import { api, type Score, type TrendSignal } from "@/lib/api";
+import { api, type TrendSignal } from "@/lib/api";
 import {
   cn,
   formatScore,
@@ -38,7 +38,16 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AuthGuard } from "@/components/auth-guard";
 import { StudioShell } from "@/components/studio/studio-shell";
-import { NewProjectModal } from "./new-project-modal";
+import { studio } from "@/features/studio/client";
+import { when } from "@/features/studio/ui";
+import type { ProjectRow } from "@/features/studio/types";
+
+const STATUS: Record<ProjectRow["status"], string> = {
+  empty: "Empty",
+  draft: "Draft",
+  needs_generation: "Needs generation",
+  exported: "Exported",
+};
 
 export default function DashboardPage() {
   return (
@@ -50,9 +59,30 @@ export default function DashboardPage() {
 
 function DashboardContent() {
   const router = useRouter();
-  const [modalOpen, setModalOpen] = useState(false);
+  const client = useQueryClient();
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState("");
 
-  const { data: dashboard, isLoading: dashLoading } = useQuery({
+  async function newProject() {
+    setCreating(true);
+    setCreateError("");
+    try {
+      const { project } = await studio.create("economy");
+      void client.invalidateQueries({ queryKey: ["studio-projects"] });
+      router.push(`/studio/${project.id}`);
+    } catch (e) {
+      setCreateError(e instanceof Error ? e.message : "The project couldn't be started.");
+      setCreating(false);
+    }
+  }
+
+  const studioProjects = useQuery({
+    queryKey: ["studio-projects"],
+    queryFn: studio.list,
+  });
+  const rows = studioProjects.data ?? [];
+
+  const { data: dashboard } = useQuery({
     queryKey: ["creator-dashboard"],
     queryFn: () => api.getCreatorDashboard(),
   });
@@ -67,14 +97,6 @@ function DashboardContent() {
     queryFn: () => api.getMarketOverview(),
   });
 
-  const totalProjects = dashboard?.total_projects ?? 0;
-  const totalUploads = dashboard?.total_uploads ?? 0;
-  const avgScore = dashboard?.average_viability ?? 0;
-  const bestScore =
-    dashboard?.recent_scores?.reduce(
-      (max: number, s: Score) => Math.max(max, s.overall_viability),
-      0,
-    ) ?? 0;
 
   const chartData =
     dashboard?.recent_scores
@@ -100,17 +122,21 @@ function DashboardContent() {
       subtitle="Create, update, predict, and scale your content with AI and recommendations."
       actions={
         <>
-          <Button variant="outline" onClick={() => router.push("/upload")}>
+          <Button variant="outline" onClick={() => router.push("/studio?start=analyse")}>
             <Upload className="h-4 w-4" />
-            Score a draft
+            Analyse a draft
           </Button>
-          <Button onClick={() => setModalOpen(true)}>
+          <Button onClick={newProject} disabled={creating}>
             <Plus className="h-4 w-4" />
             New project
           </Button>
         </>
       }
     >
+      {createError && (
+        <p role="alert" className="mb-6 text-sm text-[#e0a0a0]">{createError}</p>
+      )}
+
       {/* Atelier hero strip — not a card row */}
       <section className="relative mb-10 overflow-hidden rounded-[1.75rem] border border-atelier bg-surface">
         <div className="atelier-grain absolute inset-0" aria-hidden />
@@ -132,15 +158,15 @@ function DashboardContent() {
               <span className="gradient-text">and scale</span>
             </h2>
             <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-atelier">
-              Start a post, update it with AI recommendations, predict the score,
+              Create, edit and analyse in Studio, apply AI recommendations,
               and use trends to plan what comes next.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
-                href="/upload"
+                href="/studio"
                 className="cta-primary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
               >
-                Score a draft
+                Open Studio
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
@@ -155,45 +181,35 @@ function DashboardContent() {
           <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-atelier bg-atelier">
             <Metric
               label="Projects"
-              value={dashLoading ? "—" : String(totalProjects)}
+              value={studioProjects.isLoading ? "—" : String(rows.length)}
             />
             <Metric
-              label="Uploads"
-              value={dashLoading ? "—" : String(totalUploads)}
+              label="Drafts"
+              value={studioProjects.isLoading ? "—" : String(rows.filter((p) => p.status === "draft").length)}
             />
             <Metric
-              label="Average score"
-              value={
-                dashLoading
-                  ? "—"
-                  : avgScore > 0
-                    ? `${formatScore(avgScore)}%`
-                    : "—"
-              }
-              valueClass={avgScore > 0 ? getScoreColor(avgScore) : undefined}
+              label="To generate"
+              value={studioProjects.isLoading ? "—" : String(rows.filter((p) => p.status === "needs_generation").length)}
             />
             <Metric
-              label="Best score"
-              value={
-                dashLoading
-                  ? "—"
-                  : bestScore > 0
-                    ? `${formatScore(bestScore)}%`
-                    : "—"
-              }
-              valueClass={bestScore > 0 ? getScoreColor(bestScore) : undefined}
+              label="Exported"
+              value={studioProjects.isLoading ? "—" : String(rows.filter((p) => p.status === "exported").length)}
             />
           </div>
         </div>
       </section>
 
-      <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Lane title="Studio" body="Describe a video or photo, then change it by saying what you want." href="/studio" live />
-        <Lane title="Score" body="Upload a draft and get an AI score." href="/upload" live />
-        <Lane title="Editor" body="Cut, merge, and add a song to a reel." href="/editor" live />
-        <Lane title="Trends" body="See what people are watching before you post." href="/trends" live />
-        <Lane title="AI help" body="2 free prompts every 28 days, then Radiant or Business Plus, or wait for the refresh." href="/agents" live />
-      </div>
+      <section aria-labelledby="studio-shortcuts" className="mb-10">
+        <h3 id="studio-shortcuts" className="font-display mb-3 text-[10px] tracking-[0.28em] text-champagne uppercase">
+          In Studio
+        </h3>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Lane title="Create" body="Describe a video or photo and Studio plans it for you." href="/studio" live />
+          <Lane title="Edit" body="Cut, caption and add music to your own footage." href="/studio?start=upload" live />
+          <Lane title="Analyse" body="Check a draft and get changes you can apply." href="/studio?start=analyse" live />
+          <Lane title="AI Help" body="Ask for hooks, captions, ideas or edits." href="/studio?start=help" live />
+        </div>
+      </section>
 
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.9fr)]">
         <div className="min-w-0 space-y-10">
@@ -207,23 +223,67 @@ function DashboardContent() {
                   Recent projects
                 </h3>
               </div>
-              <Button size="sm" onClick={() => setModalOpen(true)}>
+              <Button size="sm" onClick={newProject} disabled={creating}>
                 <Plus className="h-4 w-4" />
                 New
               </Button>
             </div>
 
-            {!projects?.length ? (
+            {studioProjects.isLoading ? (
+              <p className="py-10 text-center text-sm text-muted-atelier">Loading your projects…</p>
+            ) : studioProjects.error ? (
+              <div role="alert" className="flex items-center gap-3 text-sm text-muted-atelier">
+                Your projects couldn&apos;t be loaded.
+                <Button size="sm" variant="outline" onClick={() => studioProjects.refetch()}>Try again</Button>
+              </div>
+            ) : !rows.length ? (
               <div className="rounded-2xl border border-dashed border-atelier px-6 py-14 text-center">
                 <p className="font-display text-lg text-pearl">No projects yet</p>
                 <p className="mt-2 text-sm text-muted-atelier">
-                  Start a project, then score your first draft.
+                  Start a project in Studio to create, edit or analyse content.
                 </p>
-                <Button className="mt-5" onClick={() => setModalOpen(true)}>
+                <Button className="mt-5" onClick={newProject} disabled={creating}>
                   Create project
                 </Button>
               </div>
             ) : (
+              <ul className="divide-y divide-[color:var(--border)] rounded-2xl border border-atelier bg-surface/60">
+                {rows.slice(0, 8).map((project) => (
+                  <li key={project.id}>
+                    <Link
+                      href={`/studio/${project.id}`}
+                      className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-champagne/[0.04]"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h4 className="font-display truncate text-base text-pearl group-hover:text-champagne">
+                            {project.title}
+                          </h4>
+                          <Badge variant={project.status === "exported" ? "success" : "default"}>
+                            {STATUS[project.status]}
+                          </Badge>
+                        </div>
+                        <p className="mt-1 text-[11px] text-muted-atelier">
+                          {[project.output && project.output[0].toUpperCase() + project.output.slice(1), when(project.updated_at)].filter(Boolean).join(" · ")}
+                        </p>
+                      </div>
+                      <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-atelier transition-colors group-hover:text-champagne" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {!!projects?.length && (
+          <section>
+            <p className="font-display text-[10px] tracking-[0.28em] text-champagne uppercase">
+              Archive
+            </p>
+            <h3 className="font-display mt-1 mb-4 text-2xl text-pearl">
+              Earlier scored drafts
+            </h3>
+            {(
               <ul className="divide-y divide-[color:var(--border)] rounded-2xl border border-atelier bg-surface/60">
                 {projects.slice(0, 8).map((project, idx) => {
                   const recentScore =
@@ -280,7 +340,9 @@ function DashboardContent() {
               </ul>
             )}
           </section>
+          )}
 
+          {chartData.length > 0 && (
           <section>
             <p className="font-display text-[10px] tracking-[0.28em] text-champagne uppercase">
               Progress
@@ -291,7 +353,7 @@ function DashboardContent() {
             <div className="rounded-2xl border border-atelier bg-surface/60 p-4 sm:p-6">
               {chartData.length < 2 ? (
                 <p className="py-16 text-center text-sm text-muted-atelier">
-                  Score history appears after you score a few drafts.
+                  Score history needs at least two earlier scored drafts.
                 </p>
               ) : (
                 <div className="h-64">
@@ -361,24 +423,25 @@ function DashboardContent() {
               )}
             </div>
           </section>
+          )}
 
           <section id="agents" className="rounded-2xl border border-atelier bg-surface/60 p-6 sm:p-8">
             <div className="flex flex-wrap items-center gap-3">
               <Sparkles className="h-5 w-5 text-champagne" />
-              <h3 className="font-display text-2xl text-pearl">AI help</h3>
+              <h3 className="font-display text-2xl text-pearl">AI Help in Studio</h3>
               <Badge variant="success">Live</Badge>
             </div>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-atelier">
-              The first two AI recommendations and edits are free. After that,
-              Silver keeps the in-house model for trends and the full score.
-              Platinum, Radiant, and Business read those with Qwen.
+              Ask for edits, hooks, captions or feedback inside any Studio project.
+              Free and Silver include 2 free prompts every 28 days. Higher plans
+              add premium analysis and more capable models.
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
               <Link
-                href="/agents"
+                href="/studio?start=help"
                 className="inline-flex items-center gap-2 rounded-xl border border-champagne/40 bg-champagne/10 px-3 py-2 text-sm text-pearl transition hover:bg-champagne/15"
               >
-                Open AI help
+                Open AI Help
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
@@ -417,15 +480,6 @@ function DashboardContent() {
           </Link>
         </aside>
       </div>
-
-      <NewProjectModal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        onCreated={(project) => {
-          setModalOpen(false);
-          router.push(`/upload?project=${project.id}`);
-        }}
-      />
     </StudioShell>
   );
 }
