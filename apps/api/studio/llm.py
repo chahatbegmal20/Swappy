@@ -146,7 +146,14 @@ async def _ask_groq(user: User, system: str, data: dict[str, Any], shape: type[T
     key = settings.resolve_agent_api_key()
     try:
         response = await agent_service._post_chat(key, payload)
-        if response.status_code == 400 and "does not match the expected schema" in response.text:
+        if response.status_code == 400 and "tool_use_failed" in response.text:
+            # GPT-OSS sometimes tries to invoke a function instead of answering in JSON.
+            logger.warning("Studio language model tried a function call, trying once more")
+            first = payload["messages"][0]
+            response = await agent_service._post_chat(key, {**payload, "temperature": 0.2, "messages": [
+                {**first, "content": "Respond only with the JSON object. Do not call any function.\n\n" + first["content"]},
+                payload["messages"][1]]})
+        if response.status_code == 400 and ("does not match the expected schema" in response.text or "json_validate_failed" in response.text):
             # The model sometimes invents a value outside an enum. One more try, then rules take over.
             logger.warning("Studio language model reply missed the schema, trying once more")
             response = await agent_service._post_chat(key, {**payload, "temperature": 0.2})

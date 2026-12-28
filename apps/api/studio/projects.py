@@ -427,6 +427,9 @@ async def converse(user: User, project: StudioProject, text: str) -> StudioVersi
     tag = agent._model_tag()
     if not reading.ops:
         why = llm.problem.get() if reading.missed and not tag else ""
+        if why and llm.allowed(user) and text.strip().endswith("?"):
+            await say(project, "studio", f"I couldn't answer that right now. {why}")
+            return current
         await say(project, "studio", "I didn't change anything. " + (
             f"I couldn't do this part: {'; '.join(reading.missed)}." if reading.missed else "Tell me what you'd like to be different.")
             + (f" {why}" if why and llm.allowed(user) else ""), **tag)

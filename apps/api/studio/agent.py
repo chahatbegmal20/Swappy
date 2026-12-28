@@ -53,9 +53,11 @@ class Plan(BaseModel):
 
 
 SYSTEM = """You are AI Help inside Swappy Studio, a creative assistant working on the user's open project.
-Answer questions using the project context. When the user wants a change, choose tools that do it.
-Keep `reply` short and specific. Don't claim a tool already ran. Unused fields: 0 or "".
-Tools:
+Answer in the JSON format provided. There are no functions to invoke; list actions as plain data in `calls`.
+Answer questions using the project context. For a question, leave `calls` empty unless the user asks you to do something.
+When the user wants a change, choose actions that do it.
+Keep `reply` short and specific. Don't claim an action already ran. Unused fields: 0 or "".
+Actions:
 - get_project_context; analyse_media: file number
 - generate_video / generate_image: text = description, number = seconds
 - edit_video / edit_image: text = a plain editing instruction (colour, look, motion, text, speed, order)
@@ -68,7 +70,7 @@ Tools:
 - professional_look: make footage look professionally filmed
 - use_reference: file number of a reference to take inspiration from
 - plan_from_media: text = the brief for a new edit built from the uploaded files
-Only use tools listed in allowed_tools."""
+Only use actions listed in allowed_actions."""
 
 
 def _call(tool: str, scene: int = 0, file: int = 0, number: float = 0, text: str = "") -> Call:
@@ -377,10 +379,17 @@ async def handle(user: User, project: StudioProject, version: StudioVersion, tex
             return None
         permitted = allowed(user)
         ctx = await context.project_context(user, project, version)
-        plan = await llm.ask(user, SYSTEM, {"request": text, "allowed_tools": sorted(permitted), "context": ctx}, Plan)
+        plan = await llm.ask(user, SYSTEM, {"request": text, "allowed_actions": sorted(permitted), "context": ctx}, Plan)
         if plan is None:
             return None
         calls = [c for c in plan.calls[:5] if c.tool in permitted]
+        if question and not re.match(r"(can|could|would|will) you\b", text.lower().strip()):
+            # A question gets an answer. It doesn't start paid work or change the edit.
+            dropped = [c for c in calls if c.tool not in {"get_project_context", "analyse_media"}]
+            calls = [c for c in calls if c not in dropped]
+            if dropped and (len(plan.reply.strip()) < 80 or re.search(r"\b(i'?ll|let me|i will|going to)\b", plan.reply.lower())):
+                await projects.say(project, "studio", "I can look into that. Ask me to analyse the content, or tell me what to change.", **_model_tag())
+                return version
         reply = plan.reply.strip()[:1200]
         if not calls:
             if not reply:

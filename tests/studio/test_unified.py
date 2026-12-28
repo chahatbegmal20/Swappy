@@ -166,6 +166,18 @@ async def test_ai_help_uses_validated_model_tool_calls(studio, files, monkeypatc
     monkeypatch.setattr(llm, "ask", fake)
     data = await studio.tell(pid, "Could you give this a gentler atmosphere underneath?")
     assert data["version"]["timeline"]["audio"][0]["synth"] == "bed_calm"
+    # A plain question is answered without changing the edit.
+    after = await studio.tell(pid, "What would you change about the atmosphere?")
+    assert after["version"]["id"] == data["version"]["id"]
+
+
+def test_scene_prompts_do_not_add_people():
+    from apps.api.studio.prompts import shot_prompt
+    from apps.api.studio.schemas import ShotSpec
+
+    cup = shot_prompt(ShotSpec(description="Steam rising from a coffee cup"))
+    assert "people" not in cup and "waist" not in cup
+    assert "believable people" in shot_prompt(ShotSpec(description="A woman laughing in a cafe"))
 
 
 async def analyse(studio, pid, basic=False):
