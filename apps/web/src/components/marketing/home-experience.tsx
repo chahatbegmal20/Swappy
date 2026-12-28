@@ -17,7 +17,7 @@ const LANES = [
     id: "update",
     icon: Sparkles,
     title: "Update",
-    copy: "Get 2 free AI recommendations and edits. Ask for a hook, caption, script, or next change.",
+    copy: "Get 2 free prompts a month. Ask for a hook, caption, script, or next change.",
     href: "/auth/register",
     cta: "Update with AI",
   },

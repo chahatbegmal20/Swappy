@@ -192,7 +192,7 @@ function DashboardContent() {
         <Lane title="Score" body="Upload a draft and get an AI score." href="/upload" live />
         <Lane title="Editor" body="Cut, merge, and add a song to a reel." href="/editor" live />
         <Lane title="Trends" body="See what people are watching before you post." href="/trends" live />
-        <Lane title="AI help" body="2 free AI recommendations and edits, then a weekly plan." href="/agents" live />
+        <Lane title="AI help" body="2 free prompts a month, then Radiant or Business Plus, or wait until next month." href="/agents" live />
       </div>
 
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.9fr)]">

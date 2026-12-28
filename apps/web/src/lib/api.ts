@@ -188,6 +188,7 @@ export interface SubscriptionStatus {
   trial_limit: number;
   trial_uses: number;
   trials_remaining: number;
+  trial_month?: string;
   groq_access: string;
 }
 

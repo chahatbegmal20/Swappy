@@ -54,7 +54,7 @@ export default function TermsPage() {
         <p>
           Plans and weekly prices are shown on the Plans page. Choosing a plan does
           not charge a card. Paid checkout is not connected yet. Free accounts include
-          2 free AI recommendations and edits.
+          2 free prompts a month. After that, choose Radiant or Business Plus, or wait until next month.
         </p>
       </section>
 
