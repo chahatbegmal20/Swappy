@@ -47,12 +47,14 @@ function AgentsContent() {
     queryFn: () => api.getAgentStatus(),
   });
 
+  const canChoose = !!statusQuery.data?.can_choose_model;
   const modelsQuery = useQuery({
-    queryKey: ["agent-models"],
+    queryKey: ["agent-models", statusQuery.data?.plan],
     queryFn: () => api.getAgentModels(),
+    enabled: canChoose,
   });
 
-  const modelId = modelOverride || statusQuery.data?.preferred_model || "";
+  const modelId = canChoose ? modelOverride || statusQuery.data?.preferred_model || "" : "";
 
   const projectsQuery = useQuery({
     queryKey: ["projects"],
@@ -198,17 +200,25 @@ function AgentsContent() {
         </div>
       )}
 
-      <div className="mb-4 grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+      <p className="mb-4 text-sm text-muted-atelier">
+        To have AI edit your video directly,{" "}
+        <Link href="/studio" className="text-champagne underline-offset-2 hover:underline">open a Studio project</Link>.
+      </p>
+
+      <div className={cn("mb-4 grid items-end gap-3", canChoose ? "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]" : "md:grid-cols-[minmax(0,1fr)_auto]")}>
+        {canChoose && (
         <label className="min-w-0 space-y-1.5">
           <span className="text-[11px] uppercase tracking-[0.2em] text-muted-atelier">
-            Free model
+            Assistant model
           </span>
           <select
             value={modelId}
             onChange={(e) => {
               const next = e.target.value;
               setModelOverride(next);
-              void api.updateAgentSettings({ preferred_model: next }).catch(() => undefined);
+              void api.updateAgentSettings({ preferred_model: next }).catch((err: unknown) =>
+                setError(err instanceof Error ? err.message : "That model couldn't be selected."),
+              );
             }}
             className="h-11 w-full rounded-xl border border-atelier bg-surface-raised px-3 text-sm text-pearl focus:border-champagne focus:outline-none"
           >
@@ -219,6 +229,7 @@ function AgentsContent() {
             ))}
           </select>
         </label>
+        )}
         <label className="min-w-0 space-y-1.5">
           <span className="text-[11px] uppercase tracking-[0.2em] text-muted-atelier">
             Project context

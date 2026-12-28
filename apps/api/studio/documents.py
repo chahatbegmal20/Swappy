@@ -21,6 +21,10 @@ class StudioProject(Document):
     head_version_id: Optional[str] = None
     redo_version_ids: list[str] = Field(default_factory=list)
     messages: list[dict[str, Any]] = Field(default_factory=list)
+    # Publishing details and audience context. Only what the owner entered is stored.
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    # An AI Help action waiting for the owner's confirmation.
+    pending_action: Optional[dict[str, Any]] = None
     # Money the owner has explicitly approved for this project, and what is used of it.
     approved_budget_usd: float = 0
     committed_usd: float = 0
@@ -82,7 +86,8 @@ class StudioJob(Document):
     user_id: str
     project_id: str
     version_id: str
-    kind: str  # generate | render
+    kind: str  # generate | render | analyse
+    queue: str = ""
     params: dict[str, Any] = Field(default_factory=dict)
     idempotency_key: str
     state: str = "queued"  # queued | running | succeeded | failed | cancelled
@@ -154,6 +159,70 @@ class StudioCircuit(Document):
         name = "studio_circuits"
 
 
+class StudioAIOperation(Document):
+    """One AI call: what was asked for and what actually ran."""
+
+    id: str = Field(default_factory=new_uuid)
+    user_id: str
+    project_id: Optional[str] = None
+    capability: str
+    stage: str = ""
+    requested_model: str = ""
+    resolved_model: str = ""
+    provider: str = ""
+    actual_model: str = ""
+    status: str = "succeeded"  # succeeded | failed | unavailable
+    duration_ms: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float = 0
+    fallback_reason: str = ""
+    error: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
+
+    class Settings:
+        name = "studio_ai_operations"
+        indexes = [
+            [("project_id", ASCENDING), ("created_at", DESCENDING)],
+            [("user_id", ASCENDING), ("created_at", DESCENDING)],
+        ]
+
+
+class StudioAnalysis(Document):
+    """A stored content analysis. `fingerprint` lets identical requests reuse it."""
+
+    id: str = Field(default_factory=new_uuid)
+    user_id: str
+    project_id: str
+    version_id: str
+    version_number: int = 0
+    fingerprint: str
+    depth: str
+    report: dict[str, Any] = Field(default_factory=dict)
+    applied: list[str] = Field(default_factory=list)
+    created_at: datetime = Field(default_factory=utcnow)
+    shown_at: datetime = Field(default_factory=utcnow)
+
+    class Settings:
+        name = "studio_analyses"
+        indexes = [
+            [("project_id", ASCENDING), ("created_at", DESCENDING)],
+            [("user_id", ASCENDING), ("fingerprint", ASCENDING)],
+        ]
+
+
+class StudioMediaFeatures(Document):
+    """Measured features of one file, keyed by its content hash."""
+
+    id: str
+    features: dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime = Field(default_factory=utcnow)
+
+    class Settings:
+        name = "studio_media_features"
+
+
 STUDIO_DOCUMENTS = [
     StudioProject, StudioVersion, StudioAsset, StudioJob, StudioGeneration, StudioSpend, StudioCircuit,
+    StudioAIOperation, StudioAnalysis, StudioMediaFeatures,
 ]

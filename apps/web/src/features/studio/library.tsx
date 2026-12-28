@@ -1,139 +1,307 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
+import { ArrowRight, ArrowUp, Clapperboard, FolderOpen, ImageIcon, Plus, ScanSearch, Scissors, Sparkles, Trash2, Upload, Video, type LucideIcon } from "lucide-react";
 import { StudioShell } from "@/components/studio/studio-shell";
-import { Button } from "@/components/ui/button";
-import { studio } from "./client";
-import { FIELD } from "./controls";
+import { cn } from "@/lib/utils";
+import { mediaUrl, studio } from "./client";
+import "./studio.css";
+import type { ProjectRow } from "./types";
+import { Bar, Btn, Modal, tc, when } from "./ui";
 import { useCapabilities } from "./use-studio";
+
+const STATUS: Record<ProjectRow["status"], [string, string]> = {
+  empty: ["Empty", ""],
+  draft: ["Draft", ""],
+  needs_generation: ["Needs generation", "st-tag--ai"],
+  exported: ["Exported", "st-tag--good"],
+};
+type Intent = "upload" | "clips" | "analyse";
+const INTENT: Record<Intent, string> = { upload: "Upload and edit", clips: "Repurpose a video", analyse: "Analyse content" };
 
 export function Library() {
   const router = useRouter();
   const client = useQueryClient();
-  const { data: capabilities } = useCapabilities();
+  const { data: caps } = useCapabilities();
   const projects = useQuery({ queryKey: ["studio-projects"], queryFn: studio.list });
   const [text, setText] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [deleting, setDeleting] = useState("");
-  const unavailable = capabilities && !capabilities.storage;
+  const [deleting, setDeleting] = useState<ProjectRow | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [intent, setIntent] = useState<Intent | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [progress, setProgress] = useState<{ name: string; f: number } | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const off = !!busy || (caps ? !caps.storage : false);
+  const rows = projects.data ?? [];
+  const recent = rows[0];
 
-  async function start(prompt: string) {
-    setBusy(prompt ? "plan" : "blank");
+  async function go(label: string, work: () => Promise<string>) {
+    setBusy(label);
     setError("");
     try {
-      const { project } = await studio.create("economy");
-      if (prompt) {
-        try {
-          await studio.message(project.id, prompt);
-        } catch (e) {
-          setError(e instanceof Error ? e.message : "The plan couldn't be started.");
-          setBusy("");
-          return;
-        }
-      }
-      router.push(`/studio/${project.id}`);
+      const href = await work();
+      void client.invalidateQueries({ queryKey: ["studio-projects"] });
+      router.push(href);
     } catch (e) {
       setError(e instanceof Error ? e.message : "The project couldn't be started.");
       setBusy("");
+      setProgress(null);
+      void client.invalidateQueries({ queryKey: ["studio-projects"] });
     }
+  }
+  const fresh = (start?: string) => go(start ?? "new", async () => `/studio/${(await studio.create("economy")).project.id}${start ? `?start=${start}` : ""}`);
+
+  function plan() {
+    const prompt = text.trim();
+    if (!prompt) return;
+    void go("plan", async () => {
+      const { project } = await studio.create("economy");
+      try {
+        await studio.message(project.id, prompt);
+      } catch (e) {
+        // The project exists either way; keep the words so they can be sent again.
+        sessionStorage.setItem(`swappy_draft_${project.id}`, prompt);
+        sessionStorage.setItem(`swappy_error_${project.id}`, e instanceof Error ? e.message : "The plan couldn't be started.");
+      }
+      return `/studio/${project.id}`;
+    });
   }
 
-  async function remove(id: string) {
+  function choose(i: Intent) {
+    setIntent(i);
+    setFiles([]);
     setError("");
-    try {
-      await studio.remove(id);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "The project couldn't be deleted.");
-    }
-    setDeleting("");
-    void client.invalidateQueries({ queryKey: ["studio-projects"] });
   }
+
+  function place(target?: string) {
+    const i = intent!;
+    void go("upload", async () => {
+      const pid = target ?? (await studio.create("economy")).project.id;
+      const ids: string[] = [];
+      try {
+        for (const f of files) {
+          setProgress({ name: f.name, f: 0 });
+          ids.push((await studio.upload(pid, f, "footage", false, (x) => setProgress({ name: f.name, f: x }))).id);
+        }
+      } catch (e) {
+        if (!target && !ids.length) await studio.remove(pid).catch(() => undefined);
+        throw e;
+      }
+      await studio.place(pid, ids.slice(0, 40));
+      if (i === "analyse") await studio.analyse(pid).catch((e) => sessionStorage.setItem(`swappy_error_${pid}`, e instanceof Error ? e.message : "Analysis couldn't start."));
+      return `/studio/${pid}${i === "upload" ? "" : `?start=${i}`}`;
+    });
+  }
+
+  const actions: { label: string; icon: LucideIcon; run: () => void; key?: string }[] = [
+    { label: "Create with AI", icon: Sparkles, run: () => fresh("create"), key: "create" },
+    { label: "Upload and edit", icon: Upload, run: () => choose("upload") },
+    { label: "New project", icon: Plus, run: () => fresh(), key: "new" },
+    { label: "Open project", icon: FolderOpen, run: () => setOpening(true) },
+    { label: "Generate video", icon: Video, run: () => fresh("video"), key: "video" },
+    { label: "Generate image", icon: ImageIcon, run: () => fresh("image"), key: "image" },
+    { label: "Repurpose", icon: Scissors, run: () => choose("clips") },
+    { label: "Analyse", icon: ScanSearch, run: () => choose("analyse") },
+  ];
+  const d = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
 
   return (
-    <StudioShell title="Studio" subtitle="Describe a video or photo, then change it by saying what you want.">
-      {unavailable && (
-        <p role="status" className="mb-6 rounded-xl border border-champagne/35 bg-champagne/5 px-4 py-3 text-sm text-pearl">
-          The Studio isn&apos;t set up on this server yet, so new projects can&apos;t be started.
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="mb-6 rounded-xl border border-[#b45a5a]/50 bg-[#b45a5a]/10 px-4 py-3 text-sm text-pearl">
-          {error}
-        </p>
-      )}
-      <form
-        className="rounded-2xl border border-atelier bg-surface/60 p-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void start(text.trim());
-        }}
-      >
-        <label htmlFor="studio-prompt" className="font-display text-xl text-pearl">
-          What do you want to make?
-        </label>
-        <textarea
-          id="studio-prompt"
-          rows={3}
-          maxLength={4000}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="A 20-second cinematic video of Melbourne at night"
-          className={`${FIELD} mt-3 resize-none`}
-        />
-        <div className="mt-3 flex flex-wrap gap-3">
-          <Button type="submit" loading={busy === "plan"} disabled={!text.trim() || !!busy || unavailable}>
-            Plan it
-          </Button>
-          <Button type="button" variant="secondary" loading={busy === "blank"} disabled={!!busy || unavailable} onClick={() => start("")}>
-            Start with my own files
-          </Button>
-        </div>
-      </form>
+    <StudioShell title="Studio" bare>
+      <div className="st">
+        <section className="mx-auto max-w-3xl pb-12 pt-6 text-center sm:pt-12">
+          <p className="st-eyebrow st-rise">Swappy Studio</p>
+          <h1 className="st-rise mt-4 font-display text-[clamp(2.2rem,5vw,3.8rem)] font-medium leading-[1.02] tracking-[-0.035em]" style={d(60)}>
+            Make something worth watching.
+          </h1>
+          <p className="st-rise mx-auto mt-4 max-w-md text-[15px] leading-relaxed text-[var(--st-mute)]" style={d(120)}>
+            Describe an idea or bring your own footage. Edit, refine and publish from one place.
+          </p>
+          <form
+            className="st-glass st-rise mx-auto mt-8 flex max-w-2xl items-end gap-2 rounded-[22px] p-2 text-left"
+            style={d(180)}
+            onSubmit={(e) => {
+              e.preventDefault();
+              plan();
+            }}
+          >
+            <textarea
+              aria-label="What do you want to make?"
+              rows={2}
+              maxLength={4000}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  if (!off) plan();
+                }
+              }}
+              placeholder="A 15-second cinematic video of Melbourne at night"
+              className="min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-[15px] outline-none placeholder:text-[rgba(244,241,236,.4)] focus-visible:!outline-none"
+            />
+            <Btn tone="primary" icon type="submit" aria-label="Plan it" loading={busy === "plan"} disabled={!text.trim() || off} className="!h-10 !w-10">
+              {busy !== "plan" && <ArrowUp className="h-4 w-4" />}
+            </Btn>
+          </form>
+          <div className="st-rise mx-auto mt-6 flex max-w-2xl flex-wrap justify-center gap-2" style={d(240)}>
+            {actions.map((a) => (
+              <Btn key={a.label} onClick={a.run} loading={!!a.key && busy === a.key} disabled={off && a.label !== "Open project"}>
+                {!(a.key && busy === a.key) && <a.icon className="h-3.5 w-3.5 text-[var(--st-accent)]" />} {a.label}
+              </Btn>
+            ))}
+          </div>
+          {caps && !caps.storage && <p role="status" className="mt-6 text-sm text-[var(--st-accent)]">The Studio isn&apos;t set up on this server yet.</p>}
+          {error && !intent && <p role="alert" className="mt-6 text-sm text-[#e0a0a0]">{error}</p>}
+        </section>
 
-      <h2 className="font-display mb-4 mt-10 text-2xl text-pearl">Your projects</h2>
-      {projects.isLoading ? (
-        <p className="text-sm text-muted-atelier">Loading…</p>
-      ) : projects.error ? (
-        <div role="alert" className="flex items-center gap-4 text-sm text-pearl">
-          <span>Your projects couldn&apos;t be loaded.</span>
-          <Button size="sm" variant="secondary" onClick={() => projects.refetch()}>
-            Try again
-          </Button>
-        </div>
-      ) : !projects.data?.length ? (
-        <p className="rounded-2xl border border-dashed border-atelier px-6 py-12 text-center text-sm text-muted-atelier">Nothing here yet.</p>
-      ) : (
-        <ul className="divide-y divide-[color:var(--border)] rounded-2xl border border-atelier bg-surface/60">
-          {projects.data.map((p) => (
-            <li key={p.id} className="flex items-center gap-3 px-5 py-3">
-              <Link href={`/studio/${p.id}`} className="min-w-0 flex-1 py-1 hover:text-champagne">
-                <span className="block truncate text-pearl">{p.title}</span>
-                <span className="text-xs text-muted-atelier">Changed {new Date(p.updated_at).toLocaleString("en-AU")}</span>
-              </Link>
-              {deleting === p.id ? (
-                <>
-                  <span className="text-xs text-muted-atelier">Delete it and its files?</span>
-                  <Button size="sm" variant="danger" onClick={() => remove(p.id)}>
-                    Delete
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setDeleting("")}>
-                    Keep
-                  </Button>
-                </>
-              ) : (
-                <Button size="sm" variant="ghost" aria-label={`Delete ${p.title}`} onClick={() => setDeleting(p.id)}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
+        {recent && (
+          <Link href={`/studio/${recent.id}`} className="st-rise group mb-10 flex items-center gap-4 rounded-2xl border border-[var(--st-line)] bg-[var(--st-panel)] p-3 transition-colors hover:border-[var(--st-line-strong)]" style={d(300)}>
+            <Cover p={recent} className="h-16 w-24 shrink-0 rounded-xl" />
+            <span className="min-w-0 flex-1">
+              <span className="st-eyebrow block">Continue</span>
+              <span className="mt-1 block truncate font-display text-lg">{recent.title}</span>
+              <span className="text-xs text-[var(--st-mute)]">Edited {when(recent.updated_at).toLowerCase()}</span>
+            </span>
+            <ArrowRight className="mr-3 h-5 w-5 text-[var(--st-mute)] transition-transform duration-300 group-hover:translate-x-1 group-hover:text-[var(--st-ink)]" />
+          </Link>
+        )}
+
+        <section aria-labelledby="recent">
+          <div className="mb-4 flex items-baseline justify-between">
+            <h2 id="recent" className="font-display text-xl font-medium">Recent projects</h2>
+            {rows.length > 0 && <span className="st-mono text-xs text-[var(--st-mute)]">{rows.length}</span>}
+          </div>
+          {projects.isLoading ? (
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="st-skeleton aspect-[3/4]" />)}</div>
+          ) : projects.error ? (
+            <div role="alert" className="flex items-center gap-3 text-sm">
+              Your projects couldn&apos;t be loaded. <Btn size="sm" onClick={() => projects.refetch()}>Try again</Btn>
+            </div>
+          ) : !rows.length ? (
+            <p className="rounded-2xl border border-dashed border-[var(--st-line-strong)] px-6 py-14 text-center text-sm text-[var(--st-mute)]">Your projects will appear here.</p>
+          ) : (
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 xl:grid-cols-5">
+              {rows.map((p, i) => (
+                <li key={p.id} className="st-rise group relative" style={d(Math.min(i, 8) * 40 + 320)}>
+                  <Link href={`/studio/${p.id}`} className="block">
+                    <span className="relative block overflow-hidden rounded-2xl border border-[var(--st-line)]">
+                      <Cover p={p} className="aspect-[3/4] w-full transition-transform duration-700 ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-[1.04]" />
+                      <span className="absolute inset-x-0 bottom-0 flex items-end justify-between bg-gradient-to-t from-black/80 to-transparent p-2.5 pt-10">
+                        <span className={cn("st-tag !bg-black/60", STATUS[p.status][1])}>{STATUS[p.status][0]}</span>
+                        {p.seconds > 0 && <span className="st-mono text-[11px]">{tc(p.seconds)}</span>}
+                      </span>
+                    </span>
+                    <span className="mt-2.5 block truncate text-sm font-medium">{p.title}</span>
+                    <span className="block text-xs text-[var(--st-mute)]">{[p.output && p.output[0].toUpperCase() + p.output.slice(1), when(p.updated_at)].filter(Boolean).join(" · ")}</span>
+                  </Link>
+                  <button type="button" aria-label={`Delete ${p.title}`} onClick={() => setDeleting(p)} className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-[var(--st-soft)] transition-opacity hover:text-white lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover:opacity-100">
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {intent && (
+          <Modal title={INTENT[intent]} onClose={() => !busy && setIntent(null)}>
+            <div className="space-y-4 p-5">
+              <input ref={picker} type="file" hidden multiple={intent === "upload"} accept={intent === "clips" ? "video/*" : "image/*,video/*"} onChange={(e) => { setFiles([...(e.target.files ?? [])]); e.target.value = ""; }} />
+              <button
+                type="button"
+                disabled={!!busy}
+                onClick={() => picker.current?.click()}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => { e.preventDefault(); setFiles([...e.dataTransfer.files].slice(0, intent === "upload" ? 40 : 1)); }}
+                className="flex w-full flex-col items-center gap-2 rounded-xl border border-dashed border-[var(--st-line-strong)] px-4 py-8 text-sm hover:bg-[var(--st-raise)]"
+              >
+                <Upload className="h-5 w-5 text-[var(--st-accent)]" />
+                {files.length ? files.map((f) => f.name).join(", ") : intent === "clips" ? "Choose a video" : "Choose media or drop it here"}
+              </button>
+              {progress && <Bar value={progress.f} label={progress.f < 1 ? progress.name : `Checking ${progress.name}`} />}
+              {error && <p role="alert" className="text-xs text-[#e0a0a0]">{error}</p>}
+              {files.length > 0 && (
+                <div className="space-y-2">
+                  <Btn tone="primary" size="lg" className="w-full" loading={busy === "upload"} onClick={() => place()}>Start a new project</Btn>
+                  {rows.length > 0 && (
+                    <select aria-label="Add to an existing project" className="st-input" value="" disabled={!!busy} onChange={(e) => e.target.value && place(e.target.value)}>
+                      <option value="">Or add to an existing project…</option>
+                      {rows.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+                    </select>
+                  )}
+                </div>
               )}
-            </li>
-          ))}
-        </ul>
-      )}
+              {intent === "analyse" && !files.length && rows.some((p) => p.status !== "empty") && (
+                <select aria-label="Analyse an existing project" className="st-input" value="" onChange={(e) => e.target.value && router.push(`/studio/${e.target.value}?start=analyse`)}>
+                  <option value="">Or analyse an existing project…</option>
+                  {rows.filter((p) => p.status !== "empty").map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+                </select>
+              )}
+            </div>
+          </Modal>
+        )}
+
+        {opening && (
+          <Modal title="Open project" onClose={() => setOpening(false)}>
+            {!rows.length ? <p className="p-6 text-sm text-[var(--st-mute)]">No projects yet.</p> : (
+              <ul className="p-2">
+                {rows.map((p) => (
+                  <li key={p.id}>
+                    <Link href={`/studio/${p.id}`} className="flex items-center gap-3 rounded-xl p-2 hover:bg-[var(--st-raise)]">
+                      <Cover p={p} className="h-10 w-10 shrink-0 rounded-lg" />
+                      <span className="min-w-0 flex-1 truncate text-sm">{p.title}</span>
+                      <span className="text-xs text-[var(--st-mute)]">{when(p.updated_at)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Modal>
+        )}
+
+        {deleting && (
+          <Modal title="Delete project" onClose={() => setDeleting(null)}>
+            <div className="space-y-4 p-5 text-sm">
+              <p>“{deleting.title}” and all its files will be deleted permanently.</p>
+              <div className="flex justify-end gap-2">
+                <Btn tone="ghost" onClick={() => setDeleting(null)}>Keep</Btn>
+                <Btn
+                  tone="danger"
+                  onClick={async () => {
+                    try {
+                      await studio.remove(deleting.id);
+                    } catch (e) {
+                      setError(e instanceof Error ? e.message : "The project couldn't be deleted.");
+                    }
+                    setDeleting(null);
+                    void client.invalidateQueries({ queryKey: ["studio-projects"] });
+                  }}
+                >
+                  Delete
+                </Btn>
+              </div>
+            </div>
+          </Modal>
+        )}
+      </div>
     </StudioShell>
+  );
+}
+
+function Cover({ p, className }: { p: ProjectRow; className?: string }) {
+  return (
+    <span className={cn("flex items-center justify-center overflow-hidden bg-[var(--st-raise)] text-[var(--st-mute)]", className)}>
+      {p.thumbnail_url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={mediaUrl(p.thumbnail_url)} alt="" loading="lazy" className="h-full w-full object-cover" />
+      ) : (
+        <Clapperboard className="h-5 w-5 opacity-50" />
+      )}
+    </span>
   );
 }

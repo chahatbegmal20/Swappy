@@ -27,32 +27,38 @@ export function useStudio(id: string) {
   const [error, setError] = useState("");
   const [notes, setNotes] = useState<string[]>([]);
   const [uploading, setUploading] = useState<Uploading | null>(null);
-  const running = useRef(false);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const [saved, setSaved] = useState<number | null>(null);
 
-  /** Runs one change at a time. Returns true if it worked. */
+  /** Runs changes one after another, so a quick second edit is kept. Returns true if it worked. */
   const run = useCallback(
-    async (label: string, action: () => Promise<StudioState | unknown>) => {
-      if (running.current) return false;
-      running.current = true;
-      setBusy(label);
-      setError("");
-      setNotes([]);
-      try {
-        // A poll that started earlier must not overwrite this newer result.
-        await client.cancelQueries({ queryKey: ["studio", id] });
-        const next = await action();
-        if (next && typeof next === "object" && "project" in next) {
-          client.setQueryData(["studio", id], next);
-          setNotes((next as StudioState).notes ?? []);
+    (label: string, action: () => Promise<StudioState | unknown>) => {
+      const next = queue.current.then(() => perform(label, action));
+      queue.current = next;
+      return next;
+
+      async function perform(label: string, action: () => Promise<StudioState | unknown>) {
+        setBusy(label);
+        setError("");
+        setNotes([]);
+        try {
+          // A poll that started earlier must not overwrite this newer result.
+          await client.cancelQueries({ queryKey: ["studio", id] });
+          const next = await action();
+          if (next && typeof next === "object" && "project" in next) {
+            client.setQueryData(["studio", id], next);
+            setNotes((next as StudioState).notes ?? []);
+          }
+          setSaved(Date.now());
+          return true;
+        } catch (e) {
+          setError(e instanceof Error ? e.message : "That didn't work. Try again.");
+          return false;
+        } finally {
+          setBusy("");
+          void client.invalidateQueries({ queryKey: ["studio", id] });
+          void client.invalidateQueries({ queryKey: ["studio-projects"] });
         }
-        return true;
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "That didn't work. Try again.");
-        return false;
-      } finally {
-        running.current = false;
-        setBusy("");
-        void client.invalidateQueries({ queryKey: ["studio", id] });
       }
     },
     [client, id],
@@ -62,16 +68,18 @@ export function useStudio(id: string) {
 
   /** Uploads files in turn. With `sceneId`, the first one becomes that scene's picture. */
   const upload = useCallback(
-    (files: File[], role: UploadRole, consent: boolean, sceneId?: string) =>
+    (files: File[], role: UploadRole, consent: boolean, sceneId?: string, place = false) =>
       run("Uploading", async () => {
         try {
-          let first = "";
+          const added: string[] = [];
           for (const file of files) {
             setUploading({ name: file.name, fraction: 0 });
             const asset = await studio.upload(id, file, role, consent, (fraction) => setUploading({ name: file.name, fraction }));
-            first ||= asset.id;
+            added.push(asset.id);
           }
-          return sceneId && first ? await studio.setMedia(id, sceneId, first) : undefined;
+          if (sceneId && added[0]) return await studio.setMedia(id, sceneId, added[0]);
+          if (place && added.length && role !== "reference") return await studio.place(id, added.slice(0, 40));
+          return undefined;
         } finally {
           setUploading(null);
         }
@@ -85,6 +93,7 @@ export function useStudio(id: string) {
     loadError: query.error,
     reload: query.refetch,
     busy,
+    saved,
     error,
     notes,
     uploading,

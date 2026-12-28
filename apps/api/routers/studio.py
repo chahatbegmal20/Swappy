@@ -8,17 +8,18 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from apps.api.ai import entitlements, router as ai_router, usage
 from apps.api.core.config import settings
 from apps.api.core.security import get_current_user
 from apps.api.models.database import User, utcnow
 from apps.api.services import subscription_service
-from apps.api.studio import ffmpeg, generate, jobs, llm, looks, patches, policy, projects, sound, store, text
+from apps.api.studio import agent, analysis, clips, create, ffmpeg, generate, jobs, llm, looks, music, patches, policy, projects, sound, store, text
 from apps.api.studio.config import studio_settings
-from apps.api.studio.documents import StudioAsset, StudioJob, StudioProject, StudioVersion
+from apps.api.studio.documents import StudioAIOperation, StudioAnalysis, StudioAsset, StudioGeneration, StudioJob, StudioProject, StudioVersion
 from apps.api.studio.ffmpeg import MediaError
 from apps.api.studio.providers import router as models
 from apps.api.studio.render import Source, lay_out, timeline_words, total_seconds
-from apps.api.studio.schemas import ASPECT_SIZE, EditPatch
+from apps.api.studio.schemas import ASPECT_SIZE, EditPatch, Metadata
 
 router = APIRouter(prefix="/studio", tags=["studio"])
 
@@ -35,10 +36,38 @@ class NewProject(Body):
 class ProjectChange(Body):
     title: Optional[str] = Field(None, min_length=1, max_length=120)
     mode: Optional[Literal["economy", "professional", "cinematic"]] = None
+    metadata: Optional[Metadata] = None
 
 
 class Message(Body):
     text: str = Field(min_length=1, max_length=4000)
+    model: Optional[str] = Field(None, max_length=120)
+
+
+class Placement(Body):
+    asset_ids: list[str] = Field(min_length=1, max_length=40)
+    output: Optional[Literal["video", "image"]] = None
+
+
+class Confirmation(Body):
+    id: str = Field(max_length=40)
+    accept: bool
+
+
+class AnalysisRequest(Body):
+    basic: bool = False
+
+
+class ApplyRequest(Body):
+    ids: list[str] = Field(min_length=1, max_length=12)
+
+
+class Track(Body):
+    track_id: str = Field(max_length=40)
+
+
+class ModelChoice(Body):
+    model: str = Field(max_length=120)
 
 
 class Approval(Body):
@@ -70,7 +99,9 @@ def _asset_view(asset: StudioAsset) -> dict[str, Any]:
 
 
 def _job_view(job: StudioJob) -> dict[str, Any]:
-    return job.model_dump(include={"id", "kind", "version_id", "state", "stage", "progress", "error", "result", "params", "created_at", "updated_at"})
+    view = job.model_dump(include={"id", "kind", "version_id", "state", "stage", "progress", "error", "result", "params", "created_at", "updated_at"})
+    view["state"] = jobs.public_state(job.state)
+    return view
 
 
 async def _state(project: StudioProject) -> dict[str, Any]:
@@ -82,11 +113,38 @@ async def _state(project: StudioProject) -> dict[str, Any]:
     recent = await StudioJob.find(StudioJob.project_id == project.id).sort("-updated_at").limit(12).to_list()
     timeline = version.timeline if version else None
     quote = await generate.quote(project, timeline) if timeline else generate.Quote()
+    operations = await StudioAIOperation.find(StudioAIOperation.project_id == project.id).sort("-created_at").limit(20).to_list()
+    analyses = await StudioAnalysis.find(StudioAnalysis.project_id == project.id).sort("-shown_at").limit(2).to_list()
+    generations = await StudioGeneration.find(StudioGeneration.project_id == project.id).sort("-created_at").limit(20).to_list()
+    reports = [analysis.view(a, version.id if version else None) for a in analyses]
+    if analyses and version:
+        owner = await User.get(project.user_id)
+        if owner:
+            ent = entitlements.for_user(owner)
+            for row, shown in zip(analyses, reports):
+                shown["stale"] = row.fingerprint != analysis.fingerprint(project, version, ent, row.depth)
+    pending = project.pending_action
+    words = []
+    if timeline and timeline.output == "video":
+        sources = {a.id: Source(path=None, sha256=a.sha256, info=a.info, words=a.transcript or []) for a in assets if a.transcript}
+        if sources:
+            words = [{"start": x.start, "end": x.end, "text": " ".join(w.text for w in x.words)}
+                     for x in text.caption_lines(timeline_words(timeline, sources))][:400]
     return {
         "project": {
             **project.model_dump(include={"id", "title", "mode", "messages", "approved_budget_usd", "committed_usd", "updated_at"}),
             "brief": project.brief, "can_undo": bool(version and version.parent_id), "can_redo": bool(project.redo_version_ids),
+            "metadata": analysis.metadata_of(project),
+            "pending_action": {"id": pending["id"], "summary": pending["summary"]} if pending else None,
         },
+        "captions": words,
+        "ai_operations": [usage.view(o) for o in operations],
+        "analyses": reports,
+        "generations": [
+            {"id": g.id, "task": g.task, "provider": g.provider, "model": g.request.get("requested_model") or g.model_id, "state": g.state,
+             "cost_usd": g.actual_usd if g.actual_usd is not None else g.reserved_usd, "error": g.error, "asset_id": g.asset_id, "created_at": g.created_at}
+            for g in generations
+        ],
         "version": {"id": version.id, "number": version.number, "summary": version.summary, "timeline": timeline} if version else None,
         "layout": [
             {"scene_id": p.scene.id, "start": p.start / timeline.fps, "seconds": p.frames / timeline.fps} for p in lay_out(timeline)
@@ -132,13 +190,58 @@ async def capabilities(user: User = Depends(get_current_user)) -> dict[str, Any]
         "aspects": list(ASPECT_SIZE),
         "sounds": [{"id": k, "label": v[1]} for k, v in sound.SOUNDS.items()],
         "max_upload_mb": studio_settings.STUDIO_MAX_UPLOAD_MB,
+        "ai": await ai_router.describe(user),
+        "music_discovery": studio_settings.STUDIO_MUSIC_DISCOVERY,
+        "platforms": [{"id": k, "label": v["label"], "aspects": v["aspects"], "max_seconds": v["max"], "notes": v["notes"]}
+                      for k, v in analysis.PLATFORMS.items() if k],
+        "publishing": {"connected": [], "note": "Direct publishing isn't connected yet. Export the file and copy the prepared post details."},
     }
+
+
+@router.put("/ai/model")
+async def choose_model(body: ModelChoice, user: User = Depends(get_current_user)) -> dict[str, Any]:
+    if not entitlements.for_user(user).choose_model:
+        raise HTTPException(status_code=403, detail="Choosing an AI model needs Platinum or above.")
+    spec = entitlements.require_chat_model(user, body.model)
+    await user.set({"preferred_agent_model": spec.id})
+    return await ai_router.describe(user)
+
+
+@router.get("/music")
+async def find_music(q: str = Query("", max_length=80), user: User = Depends(get_current_user)) -> list[dict[str, Any]]:
+    return await music.search(q)
 
 
 @router.get("/projects")
 async def list_projects(user: User = Depends(get_current_user)) -> list[dict[str, Any]]:
     rows = await StudioProject.find(StudioProject.user_id == user.id).sort("-updated_at").limit(100).to_list()
-    return [r.model_dump(include={"id", "title", "mode", "created_at", "updated_at"}) for r in rows]
+    ids = [r.id for r in rows]
+    heads = [r.head_version_id for r in rows if r.head_version_id]
+    versions = {v["_id"]: v for v in await StudioVersion.get_pymongo_collection().find(
+        {"_id": {"$in": heads}}, {"timeline.output": 1, "timeline.aspect": 1, "timeline.scenes.asset_id": 1, "timeline.scenes.duration": 1,
+                                  "timeline.scenes.generation.status": 1}).to_list(None)}
+    files: dict[str, list[dict[str, Any]]] = {}
+    async for a in StudioAsset.get_pymongo_collection().find(
+            {"project_id": {"$in": ids}}, {"project_id": 1, "role": 1, "info.kind": 1, "provenance.quality": 1, "provenance.version_id": 1}).sort("created_at", 1):
+        files.setdefault(a["project_id"], []).append(a)
+    out = []
+    for r in rows:
+        mine = files.get(r.id, [])
+        t = (versions.get(r.head_version_id) or {}).get("timeline")
+        scenes = (t or {}).get("scenes", [])
+        pictures = {a["_id"]: a for a in mine if a.get("info", {}).get("kind") != "audio" and a["role"] not in {"render", "reference"}}
+        exported = any(a["role"] == "render" and a.get("provenance", {}).get("quality") == "final"
+                       and a.get("provenance", {}).get("version_id") == r.head_version_id for a in mine)
+        cover = next((s.get("asset_id") for s in scenes if s.get("asset_id") in pictures), None) or next(iter(pictures), None)
+        waiting = any((s.get("generation") or {}).get("status") == "needed" for s in scenes)
+        status = "exported" if exported else "needs_generation" if waiting else "draft" if t else "empty"
+        out.append({
+            **r.model_dump(include={"id", "title", "mode", "created_at", "updated_at"}),
+            "status": status, "output": (t or {}).get("output"), "aspect": (t or {}).get("aspect"),
+            "seconds": round(sum(s.get("duration", 0) for s in scenes), 1) if (t or {}).get("output") == "video" else 0,
+            "thumbnail_url": f"{store.media_path(cover)}&poster=1" if cover else None,
+        })
+    return out
 
 
 @router.post("/projects", status_code=201)
@@ -206,9 +309,104 @@ async def delete_asset(project_id: str, asset_id: str, user: User = Depends(get_
     await projects.delete_asset_file(asset)
 
 
+def _context(user: User, project: StudioProject, model: str | None = None) -> None:
+    """Tie AI records in this request to the project, and check any chosen model."""
+    usage.current_project.set(project.id)
+    usage.last_operation.set(None)
+    usage.requested_model.set(entitlements.require_chat_model(user, model).id if model else None)
+
+
+async def _changed(project: StudioProject, work) -> dict[str, Any]:
+    try:
+        version = await work
+    except (patches.EditError, policy.PolicyError, MediaError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    await _preview(project, version)
+    return await _state(project)
+
+
+@router.post("/projects/{project_id}/place")
+async def place(project_id: str, body: Placement, user: User = Depends(get_current_user)) -> dict[str, Any]:
+    """Put uploaded files on the timeline, starting the edit if needed."""
+    project = await projects.owned_project(user, project_id)
+    return await _changed(project, projects.place_media(user, project, body.asset_ids, body.output))
+
+
+@router.post("/projects/{project_id}/create")
+async def create_media(project_id: str, body: create.CreateRequest, user: User = Depends(get_current_user)) -> dict[str, Any]:
+    """Plan an AI shot or sequence. Generation itself still needs the cost to be approved."""
+    project = await projects.owned_project(user, project_id)
+    _context(user, project)
+    if body.kind != "sequence":
+        return await _changed(project, create.create(user, project, body))
+    reserved = await subscription_service.reserve_trial_prompt(user)
+    try:
+        return await _changed(project, create.create(user, project, body))
+    except Exception:
+        if reserved:
+            await subscription_service.release_trial_prompt(user)
+        raise
+
+
+@router.post("/projects/{project_id}/voiceover")
+async def voiceover(project_id: str, body: create.VoiceoverRequest, user: User = Depends(get_current_user)) -> dict[str, Any]:
+    project = await projects.owned_project(user, project_id)
+    _context(user, project)
+    return await _changed(project, create.voiceover(user, project, body))
+
+
+@router.post("/projects/{project_id}/music")
+async def add_music(project_id: str, body: Track, user: User = Depends(get_current_user)) -> dict[str, Any]:
+    project = await projects.owned_project(user, project_id)
+    current = await projects.head(project)
+    if current is None or current.timeline.output != "video":
+        raise HTTPException(status_code=409, detail="Start a video first, then add music.")
+    asset = await music.fetch(user, project, body.track_id)
+    return await _changed(project, projects.place_media(user, project, [asset.id]))
+
+
+@router.get("/projects/{project_id}/assets/{asset_id}/clips")
+async def suggest_clips(project_id: str, asset_id: str, count: int = Query(3, ge=1, le=8), length: float = Query(15, ge=2, le=90),
+                        user: User = Depends(get_current_user)) -> list[dict[str, float]]:
+    await projects.owned_project(user, project_id)
+    asset = await projects.owned_asset(user, project_id, asset_id)
+    return [{"start": a, "end": b} for a, b in clips.suggest(projects.to_material(asset), count, length)]
+
+
+@router.post("/projects/{project_id}/confirm")
+async def confirm(project_id: str, body: Confirmation, user: User = Depends(get_current_user)) -> dict[str, Any]:
+    project = await projects.owned_project(user, project_id)
+    _context(user, project)
+    if body.accept and subscription_service.normalize_plan(user) not in subscription_service.GROQ_PLANS:
+        # The prompt that proposed this action was already counted.
+        subscription_service.trial_reserved.set(True)
+    return await _changed(project, agent.confirm(user, project, body.id, body.accept))
+
+
+@router.post("/projects/{project_id}/analyses", status_code=202)
+async def analyse(project_id: str, body: AnalysisRequest, user: User = Depends(get_current_user)) -> dict[str, Any]:
+    project = await projects.owned_project(user, project_id)
+    _context(user, project)
+    await analysis.request(user, project, body.basic)
+    return await _state(project)
+
+
+@router.post("/projects/{project_id}/analyses/{analysis_id}/apply")
+async def apply_recommendations(project_id: str, analysis_id: str, body: ApplyRequest, user: User = Depends(get_current_user)) -> dict[str, Any]:
+    project = await projects.owned_project(user, project_id)
+    _context(user, project)
+    try:
+        version, notes = await analysis.apply(user, project, analysis_id, body.ids)
+    except (patches.EditError, policy.PolicyError, MediaError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    await _preview(project, version)
+    return {**await _state(project), "notes": notes}
+
+
 @router.post("/projects/{project_id}/messages")
 async def send_message(project_id: str, body: Message, user: User = Depends(get_current_user)) -> dict[str, Any]:
     project = await projects.owned_project(user, project_id)
+    _context(user, project, body.model)
     text = body.text.strip()
     plain = re.sub(r"[^a-z ]", "", text.lower()).strip()
     # Undo and redo never call the language model. Every other message does, including
@@ -239,6 +437,7 @@ async def send_message(project_id: str, body: Message, user: User = Depends(get_
 async def edit(project_id: str, body: EditPatch, user: User = Depends(get_current_user)) -> dict[str, Any]:
     """Direct edits from the timeline controls. Same operations the conversation uses."""
     project = await projects.owned_project(user, project_id)
+    _context(user, project)
     current = await projects.head(project)
     if current is None:
         raise HTTPException(status_code=409, detail="Describe what you want to make first.")

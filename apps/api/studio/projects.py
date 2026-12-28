@@ -11,14 +11,15 @@ from typing import Any, Optional
 from fastapi import HTTPException, UploadFile
 from pymongo.errors import DuplicateKeyError
 
+from apps.api.ai import entitlements, google, registry, usage
 from apps.api.models.database import User, utcnow
 from apps.api.studio import edits, llm, media, patches, planner, policy, store
 from apps.api.studio.config import studio_settings
-from apps.api.studio.documents import StudioAsset, StudioGeneration, StudioJob, StudioProject, StudioVersion
+from apps.api.studio.documents import StudioAnalysis, StudioAsset, StudioGeneration, StudioJob, StudioProject, StudioVersion
 from apps.api.studio.ffmpeg import MediaError
 from apps.api.studio.patches import EditError, Material
 from apps.api.studio.providers import router as models
-from apps.api.studio.schemas import Brief, EditPatch, FitDuration, Timeline
+from apps.api.studio.schemas import AddAudio, AddScene, Brief, EditPatch, FitDuration, SetMusic, Timeline
 from apps.api.studio.render import total_seconds
 
 
@@ -198,8 +199,8 @@ async def restore(project: StudioProject, version_id: str) -> StudioVersion:
     return await commit(project, old.timeline, f"Restored version {old.number}")
 
 
-async def say(project: StudioProject, role: str, text: str) -> None:
-    entry = {"role": role, "text": text[:4000], "at": utcnow().isoformat()}
+async def say(project: StudioProject, role: str, text: str, **extra: Any) -> None:
+    entry = {"role": role, "text": text[:4000], "at": utcnow().isoformat(), **{k: v for k, v in extra.items() if v}}
     await StudioProject.get_pymongo_collection().update_one(
         {"_id": project.id}, {"$push": {"messages": {"$each": [entry], "$slice": -MAX_MESSAGES}}})
     project.messages = [*project.messages, entry][-MAX_MESSAGES:]
@@ -208,10 +209,15 @@ async def say(project: StudioProject, role: str, text: str) -> None:
 # -- planning and editing ---------------------------------------------------
 
 
+def _spoken(asset: StudioAsset, only: Optional[set[str]]) -> bool:
+    made = asset.role == "generated" and only is not None and not asset.provenance.get("simulated")
+    return asset.info.has_audio and (asset.role in {"footage", "voiceover"} or made) and (only is None or asset.id in only)
+
+
 async def needs_transcription(project_id: str, only: Optional[set[str]] = None) -> bool:
     """True when a spoken clip still has no transcript."""
     for asset in await list_assets(project_id):
-        spoken = asset.info.has_audio and asset.role in {"footage", "voiceover"} and (only is None or asset.id in only)
+        spoken = _spoken(asset, only)
         if spoken and asset.transcript is None:
             return True
     return False
@@ -221,7 +227,7 @@ async def ensure_words(user: User, project_id: str, only: Optional[set[str]] = N
     """Transcribe clips that have speech and no transcript yet. False if any couldn't be done."""
     complete = True
     for asset in await list_assets(project_id):
-        spoken = asset.info.has_audio and asset.role in {"footage", "voiceover"} and (only is None or asset.id in only)
+        spoken = _spoken(asset, only)
         if spoken and asset.transcript is None:
             words = await llm.transcribe(user, await store.fetch(asset))
             if words is None:
@@ -240,6 +246,22 @@ def _describe(files: list[Material]) -> list[dict[str, Any]]:
         }
         for i, f in enumerate(files, 1) if f.role != "reference"
     ]
+
+
+async def _glimpses(project_id: str, files: list[Material]) -> list[google.Media]:
+    """A still of each uploaded picture, so the planner can see what it is working with."""
+    assets = {a.id: a for a in await list_assets(project_id)}
+    out: list[google.Media] = []
+    for i, f in enumerate(files, 1):
+        if f.info.kind == "audio" or f.id not in assets or len(out) >= 6:
+            continue
+        try:
+            poster = await store.poster(assets[f.id])
+        except MediaError:
+            continue
+        label = "Style reference (inspiration only, never copy it):" if f.role == "reference" else f"asset_number {i}:"
+        out.append(google.Media(poster.read_bytes(), "image/jpeg", label))
+    return out
 
 
 async def plan(user: User, project: StudioProject, prompt: str) -> tuple[Timeline, Brief, list[str]]:
@@ -273,16 +295,22 @@ async def plan(user: User, project: StudioProject, prompt: str) -> tuple[Timelin
         notes.append(f"I matched the reference's pace of about {sum(pace) / len(pace):.1f} seconds a shot. None of its footage is used.")
     draft = None
     if not (intent == "photo" and usable):
+        seen = await _glimpses(project.id, files) if entitlements.for_user(user).premium and registry.provider_configured("gemini") else []
         draft = await llm.ask(user, planner.SYSTEM, {
             "request": prompt, "format": intent, "aspect": aspect, "target_seconds": seconds if intent not in {"photo", "carousel"} else None,
             "files": _describe(files), "can_generate": generate or not usable, "looks": list(planner.LOOKS), "reference_rhythm": pace or None,
-        }, planner.Draft)
+            "brand": project.metadata.get("brand") or None, "audience": project.metadata.get("audience") or None,
+        }, planner.Draft, capability="planning", media=seen)
     if draft and draft.scenes:
         brief.planned_by = "language_model"
+        done = usage.last_operation.get() or {}
+        if done.get("fallback_reason"):
+            notes.append(done["fallback_reason"])
     else:
         draft = planner.rule_draft(prompt, intent, files, seconds, pace)
         if not (intent == "photo" and usable):
-            notes.append("The writing assistant wasn't available, so this is a simpler plan from built-in rules.")
+            why = llm.problem.get()
+            notes.append("The writing assistant wasn't available, so this is a simpler plan from built-in rules." + (f" {why}" if why else ""))
     if intent == "photo":
         draft.scenes = draft.scenes[:1]
     asked = planner.look_in(prompt)
@@ -378,14 +406,33 @@ async def converse(user: User, project: StudioProject, text: str) -> StudioVersi
                 if models.can_generate() else
                 f"{waiting} {'shot needs' if waiting == 1 else 'shots need'} footage. AI generation isn't connected on this server, so add your own clips or photos to those scenes."
             )
-        await say(project, "studio", " ".join(_sentence(part) for part in [*reply, *notes]))
+        done = usage.last_operation.get() if brief.planned_by == "language_model" else None
+        await say(project, "studio", " ".join(_sentence(part) for part in [*reply, *notes]),
+                  **({"model": done["model_label"], "provider": done["provider_label"]} if done else {}))
         return version
 
+    from apps.api.studio import agent
+
+    if project.pending_action:
+        await touch(project, pending_action=None)
+    llm.problem.set("")
+    handled = await agent.handle(user, project, current, text)
+    if handled is not None:
+        return handled
     files = await materials(project.id)
-    reading = await edit_ops(user, project, current.timeline, text, files)
+    if llm.problem.get():
+        reading = edits.read_rules(text, current.timeline, files)
+    else:
+        reading = await edit_ops(user, project, current.timeline, text, files)
+    tag = agent._model_tag()
     if not reading.ops:
+        why = llm.problem.get() if reading.missed and not tag else ""
+        if why and llm.allowed(user) and text.strip().endswith("?"):
+            await say(project, "studio", f"I couldn't answer that right now. {why}")
+            return current
         await say(project, "studio", "I didn't change anything. " + (
-            f"I couldn't do this part: {'; '.join(reading.missed)}." if reading.missed else "Tell me what you'd like to be different."))
+            f"I couldn't do this part: {'; '.join(reading.missed)}." if reading.missed else "Tell me what you'd like to be different.")
+            + (f" {why}" if why and llm.allowed(user) else ""), **tag)
         return current
     try:
         version, outcome = await apply_ops(user, project, current, reading.ops)
@@ -395,14 +442,63 @@ async def converse(user: User, project: StudioProject, text: str) -> StudioVersi
     parts = [f"{c}." for c in outcome.changes] + outcome.notes
     if reading.missed:
         parts.append(f"I couldn't do this part: {'; '.join(reading.missed)}.")
-    await say(project, "studio", " ".join(parts) or "That's already how it is.")
+    await say(project, "studio", " ".join(parts) or "That's already how it is.", version_id=version.id if version.id != current.id else "", **tag)
     return version
 
 
+def shape_of(info) -> str:
+    ratio = info.width / max(1, info.height)
+    return min((("9:16", 9 / 16), ("4:5", 0.8), ("1:1", 1.0), ("16:9", 16 / 9)), key=lambda a: abs(a[1] - ratio))[0]
+
+
+async def place_media(user: User, project: StudioProject, asset_ids: list[str], output: str | None = None) -> StudioVersion:
+    """Put files on the timeline, starting one if the project has none yet."""
+    files = await materials(project.id)
+    chosen = [files.get(i) for i in asset_ids]
+    if not chosen or any(m is None for m in chosen):
+        raise EditError("That file isn't in this project.")
+    pictures = [m for m in chosen if m.info.kind != "audio" and m.role not in {"reference", "music", "voiceover", "sfx"}]
+    sounds = [m for m in chosen if m.info.has_audio and m.role in {"music", "voiceover", "sfx"}]
+    current = await head(project)
+    if current is None:
+        if not pictures:
+            raise EditError("Add a video or photo first.")
+        still = all(m.info.kind == "image" for m in pictures) and (output == "image" or (output is None and len(pictures) == 1))
+        first = pictures[0]
+        timeline = Timeline(output="image" if still else "video", aspect="original" if still else shape_of(first.info))
+        ops: list[Any] = []
+        budget_left = 600.0
+        for m in pictures[:1] if still else pictures:
+            length = min(m.info.duration or 3.0, budget_left)
+            if length < 0.2:
+                break
+            budget_left -= length
+            ops.append(AddScene(op="add_scene", asset_id=m.id, duration=round(length, 3)))
+        if not still:
+            ops += _sound_ops(sounds)
+        outcome = patches.apply_patch(timeline, EditPatch(ops=ops[:40]), files)
+        version = await commit(project, outcome.timeline, f"Started with {first.filename}", [o.model_dump() for o in ops[:40]])
+        if project.title == "Untitled":
+            await touch(project, title=first.filename.rsplit(".", 1)[0][:120] or "Untitled")
+        return version
+    ops = [AddScene(op="add_scene", asset_id=m.id) for m in pictures] + _sound_ops(sounds)
+    if not ops:
+        return current
+    version, _ = await apply_ops(user, project, current, ops[:40])
+    return version
+
+
+def _sound_ops(sounds: list[Material]) -> list[Any]:
+    out: list[Any] = []
+    for m in sounds:
+        out.append(SetMusic(op="set_music", asset_id=m.id) if m.role == "music" else AddAudio(op="add_audio", asset_id=m.id, role=m.role))
+    return out
+
+
 async def delete_project(project: StudioProject) -> None:
-    active = await StudioJob.find(StudioJob.project_id == project.id, {"state": {"$in": ["queued", "running"]}}).to_list()
+    active = await StudioJob.find(StudioJob.project_id == project.id, {"state": {"$in": ["queued", "queued_local", "running"]}}).to_list()
     for job in active:
-        await job.set({"cancel_requested": True, **({"state": "cancelled"} if job.state == "queued" else {})})
+        await job.set({"cancel_requested": True, **({"state": "cancelled"} if job.state != "running" else {})})
     if any(j.state == "running" for j in active):
         raise HTTPException(status_code=409, detail="A job is still stopping. Try again in a few seconds.")
     for asset in await list_assets(project.id):
@@ -410,5 +506,6 @@ async def delete_project(project: StudioProject) -> None:
     # Spending records stay: they are the audit trail for provider bills.
     await StudioGeneration.find(StudioGeneration.project_id == project.id).update({"$set": {"request": {}}})
     await StudioVersion.find(StudioVersion.project_id == project.id).delete()
+    await StudioAnalysis.find(StudioAnalysis.project_id == project.id).delete()
     await StudioJob.find(StudioJob.project_id == project.id).delete()
     await project.delete()

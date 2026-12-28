@@ -2,6 +2,10 @@
 
 Branch: `feature/ai-creative-studio`. Not merged to `main`. Merging would deploy the website.
 
+## Unified Studio
+
+See `UNIFIED_STUDIO.md`. On 28 December 2026, `pytest tests` passed 124 tests, and the web typecheck, lint and production build passed. A local 3-second 360p clip was generated with `gemini-omni-1.2-flash` (US$0.08), and a premium analysis ran on `gemini-3.8-flash` (US$0.017).
+
 ## Done
 
 - Timeline, versions, uploads, jobs, budget holds and provider routing

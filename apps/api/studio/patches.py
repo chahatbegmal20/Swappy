@@ -375,7 +375,8 @@ class _Editor:
     def set_captions(self, op: s.SetCaptions) -> None:
         self.t.captions = s.Captions(enabled=op.enabled, style=op.style)
         self.changes.append(f"Turned captions on ({op.style})" if op.enabled else "Turned captions off")
-        if op.enabled and not any(self.materials[x.asset_id].words for x in self.t.scenes if x.asset_id in self.materials):
+        voiced = [x.asset_id for x in self.t.scenes] + [a.asset_id for a in self.t.audio if a.role == "voiceover"]
+        if op.enabled and not any(self.materials[i].words for i in voiced if i in self.materials):
             self.notes.append("No speech has been transcribed in these clips yet, so there is nothing to caption.")
 
     def remove_pauses(self, op: s.RemovePauses) -> None:
@@ -463,6 +464,118 @@ class _Editor:
 
         self.restructure(change)
         self.changes.append("Matched the cuts to the beat")
+
+    def set_levels(self, op: s.SetLevels) -> None:
+        said = []
+        if op.original is not None:
+            self.t.levels.original = round(op.original, 2)
+            said.append(f"original sound to {round(op.original * 100)}%")
+        if op.music is not None:
+            self.t.levels.music = round(op.music, 2)
+            said.append(f"music to {round(op.music * 100)}%")
+        if said:
+            self.changes.append(f"Set {' and '.join(said)}")
+
+    def _new_scene(self, m: Material, source_in: float, duration: float | None, title: str) -> Scene:
+        if m.info.kind == "video":
+            if source_in > m.info.duration - 0.2:
+                raise EditError(f"That clip is only {m.info.duration:.1f} seconds long.")
+            length = min(duration or m.info.duration - source_in, m.info.duration - source_in, s.MAX_TIMELINE_SECONDS)
+        else:
+            source_in, length = 0.0, duration or 3.0
+        width, height = self.t.size
+        ratio = (m.info.width / max(1, m.info.height)) / (width / height)
+        return Scene(
+            title=(title or m.filename.rsplit(".", 1)[0])[:120], asset_id=m.id, source_in=round(source_in, 3),
+            duration=round(max(0.2, length), 3), fit="cover" if self.t.aspect == "original" or 0.55 < ratio < 1.8 else "blur",
+            shot=s.ShotSpec(description=m.filename),
+        )
+
+    def _room(self, seconds: float) -> None:
+        if len(self.t.scenes) >= s.MAX_SCENES or sum(x.duration for x in self.t.scenes) + seconds > s.MAX_TIMELINE_SECONDS:
+            raise EditError("The timeline is full. Trim or remove a clip first.")
+
+    def add_scene(self, op: s.AddScene) -> None:
+        m = self.material(op.asset_id, "image", "video")
+        scene = self._new_scene(m, op.source_in, op.duration, op.title)
+        self._room(scene.duration)
+        if self.t.output != "video" and m.info.kind == "video":
+            self.t.output = "video"
+            self.t.aspect = "9:16" if self.t.aspect == "original" else self.t.aspect
+        elif self.t.output == "image" and self.t.scenes:
+            self.t.output = "carousel"
+
+        def change() -> None:
+            scenes = list(self.t.scenes)
+            scenes.insert(len(scenes) if op.index is None else min(op.index, len(scenes)), scene)
+            self.t.scenes = scenes
+
+        self.restructure(change)
+        self.changes.append(f"Added {scene.title} to the timeline")
+
+    def duplicate_scene(self, op: s.DuplicateScene) -> None:
+        name = self.name(op.scene_id)
+        source = self.targets(op.scene_id)[0]
+        self._room(source.duration)
+        copy = source.model_copy(deep=True, update={"id": s.new_id("sc")})
+
+        def change() -> None:
+            i = self.index(op.scene_id)
+            self.t.scenes = [*self.t.scenes[: i + 1], copy, *self.t.scenes[i + 1:]]
+
+        self.restructure(change)
+        self.changes.append(f"Duplicated {name}")
+
+    def set_frame(self, op: s.SetFrame) -> None:
+        for scene in self.targets(op.scene_id):
+            if op.fit:
+                scene.fit = op.fit
+            update = {k: getattr(op, k) for k in ("focus_x", "focus_y") if getattr(op, k) is not None}
+            if update:
+                scene.motion = scene.motion.model_copy(update=update)
+        self.changes.append(f"Reframed {self.name(op.scene_id)}")
+
+    def place_text(self, op: s.PlaceText) -> None:
+        for item in self.t.text:
+            if item.id == op.text_id:
+                for k in ("x", "y", "offset", "duration", "style"):
+                    if getattr(op, k) is not None:
+                        setattr(item, k, getattr(op, k))
+                self.changes.append(f"Adjusted \u201c{item.text}\u201d")
+                return
+        raise EditError("That text isn't in the project any more.")
+
+    def remove_cutaway(self, op: s.RemoveCutaway) -> None:
+        kept = [c for c in self.t.cutaways if c.id != op.cutaway_id]
+        if len(kept) == len(self.t.cutaways):
+            raise EditError("That overlay isn't in the project any more.")
+        self.t.cutaways = kept
+        self.changes.append("Removed an overlay")
+
+    def add_audio(self, op: s.AddAudio) -> None:
+        m = self.material(op.asset_id, "audio", "video")
+        if not m.info.has_audio:
+            raise EditError(f"{m.filename} has no sound in it.")
+        kept = [a for a in self.t.audio if not (op.role == "voiceover" and a.role == "voiceover")]
+        self.t.audio = [*kept, AudioItem(role=op.role, asset_id=m.id, start=op.start, gain_db=0 if op.role == "voiceover" else -8)]
+        self.changes.append(f"Added {m.filename} as {'a voiceover' if op.role == 'voiceover' else 'a sound effect'}")
+
+    def keep_clips(self, op: s.KeepClips) -> None:
+        m = self.material(op.asset_id, "video")
+        scenes = []
+        for i, (start, end) in enumerate(op.spans, 1):
+            start, end = max(0.0, start), min(m.info.duration, end)
+            if end - start < 0.5:
+                raise EditError("Each clip needs to be at least half a second long.")
+            scenes.append(self._new_scene(m, start, end - start, f"Clip {i}"))
+        self.t.output = "video"
+        if self.t.aspect == "original":
+            self.t.aspect = "9:16"
+        self.t.scenes = scenes
+        self.t.text = []
+        self.t.cutaways = []
+        self.t.audio = [a.model_copy(update={"start": 0}) for a in self.t.audio if a.role in {"music", "ambience"}]
+        self.changes.append(f"Cut {len(scenes)} {'clip' if len(scenes) == 1 else 'clips'} from {m.filename}")
 
     def regenerate(self, op: s.Regenerate) -> None:
         scene = self.targets(op.scene_id)[0]

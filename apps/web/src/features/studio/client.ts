@@ -1,5 +1,7 @@
 import { api, API_BASE, downloadTextFile } from "@/lib/api";
-import type { Asset, Capabilities, EditOp, Mode, ProjectRow, StudioState, UploadRole } from "./types";
+import type {
+  AIOptions, Asset, Capabilities, CreateRequest, EditOp, Metadata, Mode, MusicTrack, ProjectRow, StudioState, UploadRole,
+} from "./types";
 
 const ROOT = "/api/v1/studio";
 
@@ -18,11 +20,24 @@ export function mediaUrl(path: string, download = false) {
 export const studio = {
   capabilities: () => send<Capabilities>("GET", "/capabilities"),
   list: () => send<ProjectRow[]>("GET", "/projects"),
-  create: (mode: Mode) => send<StudioState>("POST", "/projects", { mode }),
+  create: (mode: Mode, title?: string) => send<StudioState>("POST", "/projects", { mode, ...(title ? { title } : {}) }),
   get: (id: string) => send<StudioState>("GET", `/projects/${id}`),
-  change: (id: string, body: { title?: string; mode?: Mode }) => send<StudioState>("PATCH", `/projects/${id}`, body),
+  change: (id: string, body: { title?: string; mode?: Mode; metadata?: Metadata }) => send<StudioState>("PATCH", `/projects/${id}`, body),
   remove: (id: string) => send<void>("DELETE", `/projects/${id}`),
-  message: (id: string, text: string) => send<StudioState>("POST", `/projects/${id}/messages`, { text }),
+  message: (id: string, text: string, model?: string) =>
+    send<StudioState>("POST", `/projects/${id}/messages`, { text, ...(model ? { model } : {}) }),
+  chooseModel: (model: string) => send<AIOptions>("PUT", "/ai/model", { model }),
+  place: (id: string, assetIds: string[], output?: "video" | "image") =>
+    send<StudioState>("POST", `/projects/${id}/place`, { asset_ids: assetIds, ...(output ? { output } : {}) }),
+  createMedia: (id: string, body: CreateRequest) => send<StudioState>("POST", `/projects/${id}/create`, body),
+  voiceover: (id: string, text: string, voice: string) => send<StudioState>("POST", `/projects/${id}/voiceover`, { text, voice }),
+  findMusic: (q: string) => send<MusicTrack[]>("GET", `/music?q=${encodeURIComponent(q)}`),
+  addMusic: (id: string, trackId: string) => send<StudioState>("POST", `/projects/${id}/music`, { track_id: trackId }),
+  clips: (id: string, assetId: string, count: number, length: number) =>
+    send<{ start: number; end: number }[]>("GET", `/projects/${id}/assets/${assetId}/clips?count=${count}&length=${length}`),
+  confirm: (id: string, actionId: string, accept: boolean) => send<StudioState>("POST", `/projects/${id}/confirm`, { id: actionId, accept }),
+  analyse: (id: string, basic = false) => send<StudioState>("POST", `/projects/${id}/analyses`, { basic }),
+  apply: (id: string, analysisId: string, ids: string[]) => send<StudioState>("POST", `/projects/${id}/analyses/${analysisId}/apply`, { ids }),
   edit: (id: string, ops: EditOp[]) => send<StudioState>("POST", `/projects/${id}/edits`, { ops }),
   setMedia: (id: string, sceneId: string, assetId: string) =>
     send<StudioState>("PUT", `/projects/${id}/scenes/${sceneId}/media`, { asset_id: assetId }),

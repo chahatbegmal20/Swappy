@@ -77,6 +77,37 @@ async def reserve(project_id: str, user_id: str, amount: float) -> list[str]:
     return held
 
 
+async def remaining(user_id: str) -> float:
+    """What is left today under both caps."""
+    left = []
+    for period, cap, _ in _periods(user_id):
+        row = await StudioSpend.get(period)
+        left.append(cap - (row.committed_usd if row else 0))
+    return round(max(0.0, min(left)), 4)
+
+
+async def reserve_usage(user_id: str, amount: float) -> list[str]:
+    """Hold money for a small metered call such as an analysis. The same caps apply."""
+    if not studio_settings.STUDIO_PAID_GENERATION:
+        raise BudgetError("Paid AI is switched off on this server.")
+    held: list[str] = []
+    for period, cap, message in _periods(user_id):
+        if not await _add(period, amount, cap):
+            for earlier in held:
+                await _add(earlier, -amount, None)
+            raise BudgetError(message.replace("generation limit", "AI spending limit"))
+        held.append(period)
+    return held
+
+
+async def settle_usage(periods: list[str], reserved: float, actual: float) -> None:
+    difference = actual - reserved
+    if abs(difference) < 1e-9:
+        return
+    for period in periods:
+        await _add(period, difference, None)
+
+
 async def settle(project_id: str, periods: list[str], reserved: float, actual: float) -> None:
     """Replace a hold with what was really spent. `actual=0` releases it."""
     difference = actual - reserved

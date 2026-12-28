@@ -274,6 +274,7 @@ class AgentModelInfo(BaseModel):
 class AgentStatusResponse(BaseModel):
     configured: bool
     preferred_model: str
+    can_choose_model: bool = False
     daily_limit: int
     chats_used_today: int
     chats_remaining_today: int

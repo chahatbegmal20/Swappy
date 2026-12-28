@@ -46,6 +46,8 @@ class Poll:
     url: str = ""
     data: bytes = b""
     path: Path | None = None
+    # What the provider reported: model, input_tokens, output_tokens.
+    usage: dict[str, Any] = field(default_factory=dict)
 
 
 class Provider(Protocol):

@@ -77,9 +77,11 @@ export function StudioShell({
   title,
   subtitle,
   actions,
+  bare,
 }: {
   children: React.ReactNode;
   title: string;
+  bare?: boolean;
   subtitle?: string;
   actions?: React.ReactNode;
 }) {
@@ -172,7 +174,7 @@ export function StudioShell({
             })}
           </div>
 
-          <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <header className={cn("mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between", bare && "hidden")}>
             <div>
               <h1 className="font-display text-3xl font-semibold tracking-tight text-pearl sm:text-4xl">
                 {title}
