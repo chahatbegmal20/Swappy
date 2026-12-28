@@ -25,9 +25,9 @@ export const PLANS: {
     name: "Silver",
     eyebrow: "In-house model",
     summary:
-      "2 free prompts a month, then Swappy’s in-house model scores trends and the rest of the draft.",
+      "2 free prompts at signup, refreshed every 28 days, then Swappy’s in-house model scores trends and the rest of the draft.",
     includes: [
-      "2 free prompts a month included",
+      "2 free prompts, refreshed every 28 days",
       "In-house scores for trends, audience, timing, and the full draft",
       "Download the original upload after the score",
     ],
