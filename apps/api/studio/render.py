@@ -24,7 +24,7 @@ from apps.api.studio.ffmpeg import MediaError
 from apps.api.studio.looks import colour_chain, combine
 from apps.api.studio.schemas import AudioItem, MediaInfo, Motion, Scene, Timeline, Word
 
-ENGINE_VERSION = 1
+ENGINE_VERSION = 2
 RATE = sound.RATE
 XFADE = {
     "dissolve": "fade", "fade_black": "fadeblack", "fade_white": "fadewhite", "slide_left": "slideleft",
@@ -94,6 +94,15 @@ def timeline_words(timeline: Timeline, sources: dict[str, Source]) -> list[Word]
                 begin = start + max(0.0, word.start - scene.source_in) / scene.speed
                 finish = start + min(scene.source_duration, word.end - scene.source_in) / scene.speed
                 out.append(Word(text=word.text, start=round(begin, 3), end=round(max(finish, begin + 0.05), 3)))
+    spoken = [a for a in timeline.audio if a.role == "voiceover" and a.asset_id in sources and sources[a.asset_id].words]
+    if spoken:
+        end = total_seconds(timeline)
+        for item in spoken:
+            for word in sources[item.asset_id].words:
+                begin = item.start + word.start - item.source_in
+                if item.start <= begin < end:
+                    out.append(Word(text=word.text, start=round(begin, 3), end=round(min(end, begin + max(0.05, word.end - word.start)), 3)))
+        out.sort(key=lambda w: w.start)
     return out
 
 
@@ -366,11 +375,13 @@ class Renderer:
             args: list[str] = []
             for file in [*joined, *(f for _, _, f in cutaways)]:
                 args += ["-i", str(file)]
-            graph = ["[0:v]settb=1/90000,setpts=PTS-STARTPTS[p0]"]
+            # xfade needs a constant frame rate on both inputs.
+            steady = f"setpts=PTS-STARTPTS,fps={self.fps},settb=1/90000,format=yuv420p"
+            graph = [f"[0:v]{steady}[p0]"]
             last = "p0"
             for i in range(1, len(groups)):
                 before = groups[i - 1][2]
-                graph.append(f"[{i}:v]settb=1/90000,setpts=PTS-STARTPTS[g{i}]")
+                graph.append(f"[{i}:v]{steady}[g{i}]")
                 graph.append(
                     f"[{last}][g{i}]xfade=transition={XFADE[before.scene.transition_out.type]}"
                     f":duration={before.overlap / self.fps:.5f}:offset={groups[i][1] / self.fps:.5f}[p{i}]"
@@ -467,6 +478,7 @@ class Renderer:
         files = [(item, *self._item_file(item, total)) for item in items]
         spec = {
             "sounds": [f.name for f, _ in sounds], "overlaps": [p.overlap for p in placed], "fps": self.fps,
+            "levels": self.timeline.levels.model_dump(),
             "items": [
                 (i.model_dump(exclude={"id"}), round(length, 3), self.sources[i.asset_id].sha256 if i.asset_id else None)
                 for i, _, length in files
@@ -474,7 +486,9 @@ class Renderer:
         }
         loud = -14 if spoken or any(i.role in {"music", "voiceover"} for i in items) else -24
 
-        def build(out: Path) -> None:
+        levels = self.timeline.levels
+
+        def raw_mix(target_file: Path, original: float, music: float) -> None:
             args: list[str] = []
             graph: list[str] = []
             voice: list[str] = []
@@ -486,7 +500,8 @@ class Renderer:
                 run_files.append(file)
                 if p.overlap or p is placed[-1]:
                     target = self.tmp / f"sound{n}.wav"
-                    self._join(run_files, target)
+                    if not target.exists():
+                        self._join(run_files, target)
                     args += ["-i", str(target)]
                     length = (p.start + p.frames - run_start) / self.fps
                     chain = []
@@ -494,6 +509,8 @@ class Renderer:
                         chain.append(f"afade=t=in:d={fade_in / self.fps:.4f}:curve=qsin")
                     if p.overlap:
                         chain.append(f"afade=t=out:st={length - p.overlap / self.fps:.4f}:d={p.overlap / self.fps:.4f}:curve=qsin")
+                    if original != 1:
+                        chain.append(f"volume={original:.3f}")
                     chain.append(f"adelay=delays={round(run_start * RATE / self.fps)}S:all=1")
                     graph.append(f"[{n}:a]{','.join(chain)}[v{n}]")
                     voice.append(f"[v{n}]")
@@ -510,7 +527,10 @@ class Renderer:
                 if item.fade_out:
                     d = min(item.fade_out, length / 2)
                     chain.append(f"afade=t=out:st={length - d:.3f}:d={d:.3f}")
-                chain += [f"volume={item.gain_db:.2f}dB", f"adelay=delays={round(item.start * RATE)}S:all=1"]
+                chain.append(f"volume={item.gain_db:.2f}dB")
+                if item.role == "music" and music != 1:
+                    chain.append(f"volume={music:.3f}")
+                chain.append(f"adelay=delays={round(item.start * RATE)}S:all=1")
                 graph.append(f"[{n}:a]{','.join(chain)}[i{n}]")
                 (voice if item.role == "voiceover" else ducked if item.duck and (spoken or any(x.role == 'voiceover' for x in items)) else over).append(f"[i{n}]")
                 n += 1
@@ -528,14 +548,25 @@ class Renderer:
                 parts = ["[speech1]", "[low]"]
             parts += over
             mix(parts, "mix")
+            self._run([*args, "-filter_complex", ";".join(graph), "-map", "[mix]", "-ar", str(RATE), "-c:a", "pcm_s16le", str(target_file)], "Mixing sound", total)
+
+        def build(out: Path) -> None:
             raw = self.tmp / "mix.wav"
-            self._run([*args, "-filter_complex", ";".join(graph), "-map", "[mix]", "-ar", str(RATE), "-c:a", "pcm_s16le", str(raw)], "Mixing sound", total)
+            raw_mix(raw, 1.0, 1.0)
             # Two passes: measure the mix, then apply one steady correction.
             target = f"loudnorm=I={loud}:TP=-1.5:LRA=11"
             log = self._run(["-i", str(raw), "-af", f"{target}:print_format=json", "-f", "null", "-"])
             found = re.findall(r"\{[^{}]*\"input_i\"[^{}]*\}", log)
             measured = json.loads(found[-1]) if found else {}
             level = measured.get("input_i", "-inf")
+            adjusted = levels.original != 1 or levels.music != 1
+            if adjusted:
+                # Keep the correction measured at full level, so the user's volume choices survive it.
+                shaped = self.tmp / "shaped.wav"
+                raw_mix(shaped, levels.original, levels.music)
+                gain = 0.0 if level == "-inf" or float(level) < -65 else max(-20.0, min(20.0, loud - float(level)))
+                self._run(["-i", str(shaped), "-af", f"volume={gain:.2f}dB,alimiter=limit=0.84:level=disabled", "-ar", str(RATE), "-c:a", "pcm_s16le", str(out)])
+                return
             if level == "-inf" or float(level) < -65:
                 shutil.move(raw, out)
                 return
@@ -569,7 +600,7 @@ class Renderer:
         out_dir.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=work, ignore_cleanup_errors=True) as folder:
             self.tmp = Path(folder)
-            shutil.copytree(text.FONTS_DIR, self.tmp / "fonts")
+            shutil.copytree(text.FONTS_DIR, self.tmp / "fonts", ignore=shutil.ignore_patterns("*.txt"))
             if self.timeline.output == "video":
                 self._render_video(out_dir / f"{name}.mp4")
             else:

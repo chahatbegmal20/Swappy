@@ -126,7 +126,11 @@ def read_rules(text: str, timeline: Timeline, files: dict[str, Material]) -> Rea
         music = re.search(r"\b(music|song|soundtrack|backing track)\b", low)
         off = re.search(r"\b(remove|delete|no|without|drop|get rid of|turn off|take out|lose)\b", low)
 
-        if re.search(r"\b(remove|delete|drop|cut|take out)\b", low) and named and not re.search(r"music|text|caption|pause|sound|second[s]?$|\bto\b", low):
+        percent = re.search(r"(\d{1,3})\s*(?:%|percent|per cent)", low)
+        if percent and re.search(r"audio|sound|volume|music|song|voice|soundtrack", low):
+            level = min(1.5, int(percent.group(1)) / 100)
+            add(op="set_levels", **({"music": level} if music else {"original": level}))
+        elif re.search(r"\b(remove|delete|drop|cut|take out)\b", low) and named and not re.search(r"music|text|caption|pause|sound|second[s]?$|\bto\b", low):
             add(op="remove_scene", scene_id=target)
             scope = ALL
         elif re.search(r"\b(pauses?|silences?|dead air|gaps|ums?)\b", low):

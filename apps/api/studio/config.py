@@ -13,6 +13,24 @@ class StudioSettings(BaseSettings):
     # Provider keys. Server side only; the API never returns them.
     FAL_KEY: str = ""
     GEMINI_API_KEY: str = ""
+    # Google model ids. Each one serves a different capability.
+    GEMINI_VIDEO_MODEL: str = "gemini-omni-1.2-flash"
+    GEMINI_ANALYSIS_MODEL: str = "gemini-3.8-flash"
+    GEMINI_IMAGE_MODEL: str = "gemini-nano-banana-3"
+    GEMINI_TTS_MODEL: str = "gemini-3.8-flash-tts"
+    GEMINI_TIMEOUT_SECONDS: int = 120
+    # Held against the spending caps before each paid analysis, then settled to the measured cost.
+    STUDIO_ANALYSIS_HOLD_USD: float = 0.06
+    STUDIO_VOICEOVER_HOLD_USD: float = 0.02
+
+    # Conversational models. Premium plans may choose; the others use their fixed model.
+    STUDIO_FREE_MODEL: str = "openai/gpt-oss-20b"
+    STUDIO_SILVER_MODEL: str = "openai/gpt-oss-20b"
+    STUDIO_PREMIUM_DEFAULT_MODEL: str = "openai/gpt-oss-120b"
+    # Ask providers which models this key can use before offering them.
+    STUDIO_MODEL_DISCOVERY: bool = True
+    # Licensed music search (Openverse, CC0 and public domain only).
+    STUDIO_MUSIC_DISCOVERY: bool = True
 
     # Three separate switches guard spending: this flag, these caps, and the
     # project owner's approval of the exact quote.

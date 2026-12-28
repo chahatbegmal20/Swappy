@@ -53,17 +53,23 @@
     },
     {
       "id": "gemini-omni-flash", "provider": "gemini", "endpoint": "gemini-omni-1.2-flash", "label": "Gemini Omni 1.2 Flash",
-      "tasks": ["text_to_video", "image_to_video"], "rank": 4, "resolutions": ["720p", "1080p"], "seconds": [3, 15],
-      "aspects": ["16:9", "9:16"], "max_references": 1,
-      "price": {"unit": "second", "by_resolution": {"720p": 0.07, "1080p": 0.104}, "input_allowance": 0.01},
+      "tasks": ["text_to_video", "image_to_video"], "rank": 6, "resolutions": ["360p", "720p", "1080p"], "seconds": [3, 15],
+      "aspects": ["16:9", "9:16"], "max_references": 6,
+      "price": {"unit": "second", "by_resolution": {"360p": 0.0232, "720p": 0.07, "1080p": 0.104}, "input_allowance": 0.01},
       "docs": "https://ai.google.dev/gemini-api/docs/omni", "checked": "2026-12-28"
     },
     {
       "id": "gemini-omni-flash-edit", "provider": "gemini", "endpoint": "gemini-omni-1.2-flash", "label": "Gemini Omni 1.2 Flash",
-      "tasks": ["video_edit"], "rank": 4, "resolutions": ["720p", "1080p"], "seconds": [3, 15],
+      "tasks": ["video_edit"], "rank": 6, "resolutions": ["360p", "720p", "1080p"], "seconds": [3, 15],
       "aspects": ["16:9", "9:16"], "max_references": 1,
-      "price": {"unit": "second", "by_resolution": {"720p": 0.07, "1080p": 0.104}, "input_allowance": 0.03},
+      "price": {"unit": "second", "by_resolution": {"360p": 0.0232, "720p": 0.07, "1080p": 0.104}, "input_allowance": 0.03},
       "docs": "https://ai.google.dev/gemini-api/docs/omni", "checked": "2026-12-28"
+    },
+    {
+      "id": "gemini-nano-banana", "provider": "gemini", "endpoint": "gemini-nano-banana-3", "label": "Gemini Nano Banana 3",
+      "tasks": ["text_to_image", "image_edit"], "rank": 6, "resolutions": ["1K", "2K"], "max_references": 6,
+      "price": {"unit": "image", "by_resolution": {"1K": 0.0336, "2K": 0.0504}, "input_allowance": 0.005},
+      "docs": "https://ai.google.dev/gemini-api/docs/image-generation", "checked": "2026-12-28"
     },
     {
       "id": "simulated", "provider": "simulated", "endpoint": "local", "label": "Simulated (test pattern)",

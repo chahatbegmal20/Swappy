@@ -15,6 +15,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel
 from pymongo.errors import DuplicateKeyError
 
+from apps.api.ai import usage
 from apps.api.models.database import utcnow
 from apps.api.studio import budget, ffmpeg, policy, projects, quality, store
 from apps.api.studio.config import studio_settings
@@ -39,6 +40,8 @@ class QuoteLine(BaseModel):
     usd: float
     simulated: bool = False
     problem: str = ""
+    model_id: str = ""
+    provider: str = ""
 
 
 class Quote(BaseModel):
@@ -46,6 +49,9 @@ class Quote(BaseModel):
     total_usd: float = 0
     ready: bool = True
     simulated: bool = False
+    remaining_usd: float | None = None
+    draft_available: bool = False
+    draft: bool = False
 
 
 def waiting(timeline: Timeline) -> list[Scene]:
@@ -67,6 +73,11 @@ def _dimensions(timeline: Timeline, scene: Scene, mode: str, assets: dict[str, S
         width, height = (area * ratio) ** 0.5, (area / ratio) ** 0.5
         scale = min(1.0, 2048 / max(width, height))
         return max(512, int(width * scale) // 16 * 16), max(512, int(height * scale) // 16 * 16), aspect
+    if aspect not in {"9:16", "16:9"} and models.gemini_pinned(scene.generation.task):
+        # Gemini video is made in 9:16 or 16:9. The edit crops it to the project's shape.
+        aspect = "9:16" if ratio <= 1 else "16:9"
+        width, height = ASPECT_SIZE[aspect]
+        ratio = width / height
     short = 720 if mode == "economy" else 1080
     width, height = (short, short / ratio) if ratio < 1 else (short * ratio, short)
     return int(width) // 2 * 2, int(height) // 2 * 2, aspect
@@ -76,8 +87,21 @@ async def _choices(project: StudioProject, timeline: Timeline, scene: Scene, ass
     width, height, aspect = _dimensions(timeline, scene, project.mode, assets)
     return await models.choose(
         task=scene.generation.task, mode=project.mode, aspect=aspect, seconds=scene.source_duration, width=width, height=height,
-        references=len(scene.generation.reference_asset_ids),
+        references=len(scene.generation.reference_asset_ids), draft=bool(project.metadata.get("draft_generation")),
     )
+
+
+def _why_none(scene: Scene) -> str:
+    task = scene.generation.task
+    if not models.can_generate():
+        if not studio_settings.provider_key("gemini"):
+            return "Google Gemini isn't connected on this server. An admin needs to set GEMINI_API_KEY on the API."
+        return "Paid generation is switched off on this server."
+    if models.gemini_pinned(task):
+        if scene.source_duration > 15:
+            return "Gemini Omni makes shots of up to 15 seconds. Shorten or split this scene."
+        return "Gemini is resting after repeated failures. Try again in a few minutes."
+    return "No connected model can make this shot. Add your own clip or change the shot."
 
 
 async def quote(project: StudioProject, timeline: Timeline) -> Quote:
@@ -93,15 +117,19 @@ async def quote(project: StudioProject, timeline: Timeline) -> Quote:
             result.lines.append(QuoteLine(
                 scene_id=scene.id, title=scene.title, model=best.model.label, seconds=best.seconds, resolution=best.resolution,
                 usd=best.estimate_usd, simulated=best.model.provider == "simulated",
+                model_id=best.model.endpoint, provider=best.model.provider,
             ))
+            result.draft_available = result.draft_available or "360p" in best.model.resolutions
         else:
             result.ready = False
             result.lines.append(QuoteLine(
-                scene_id=scene.id, title=scene.title, model="", seconds=0, resolution="", usd=0,
-                problem="No connected model can make this shot. Add your own clip or change the shot.",
+                scene_id=scene.id, title=scene.title, model="", seconds=0, resolution="", usd=0, problem=_why_none(scene),
             ))
     result.total_usd = round(sum(x.usd for x in result.lines), 4)
     result.simulated = any(x.simulated for x in result.lines)
+    result.draft = bool(project.metadata.get("draft_generation"))
+    if result.total_usd > 0:
+        result.remaining_usd = await budget.remaining(project.user_id)
     return result
 
 
@@ -131,6 +159,8 @@ async def _reference(scene: Scene, asset: StudioAsset, width: int, height: int, 
 
 def _key(project: StudioProject, scene: Scene, timeline: Timeline, attempt: int) -> str:
     spec = [project.id, scene.id, scene.generation.model_dump(exclude={"status"}), timeline.aspect, scene.source_duration, project.mode, attempt]
+    if project.metadata.get("draft_generation"):
+        spec.append("draft")
     return hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()[:40]
 
 
@@ -166,6 +196,10 @@ async def _collect(gen: StudioGeneration, scene: Scene, folder: Path, cancel: th
         except Cancelled:
             await provider.cancel(gen.provider_ref)
             raise
+    if state.usage:
+        gen.request["usage"] = {k: state.usage.get(k) for k in ("model", "input_tokens", "output_tokens")}
+        if gen.provider_ref.get("file"):
+            (studio_settings.root / "gemini" / gen.provider_ref["file"]).unlink(missing_ok=True)
     raw = folder / "result"
     if state.path:
         return state.path
@@ -180,6 +214,19 @@ async def _collect(gen: StudioGeneration, scene: Scene, folder: Path, cancel: th
 async def _finish(gen: StudioGeneration, state: str, actual: float, error: str = "", asset_id: str | None = None) -> None:
     await gen.set({"state": state, "actual_usd": actual, "error": error, "asset_id": asset_id, "updated_at": utcnow()})
     await budget.settle(gen.project_id, gen.request.get("periods", []), gen.reserved_usd, actual)
+    model = next((m for m in models.registry() if m.id == gen.model_id), None)
+    endpoint = model.endpoint if model else gen.model_id
+    reported = gen.request.get("usage") or {}
+    capability = {"text_to_image": "image_generation", "image_edit": "image_editing", "video_edit": "video_editing"}.get(gen.task, "video_generation")
+    created = gen.created_at if gen.created_at.tzinfo else gen.created_at.replace(tzinfo=utcnow().tzinfo)
+    await usage.record(
+        gen.user_id, capability, project_id=gen.project_id, stage="Media generation",
+        requested_model=gen.request.get("requested_model") or endpoint, resolved_model=endpoint, provider=gen.provider,
+        actual_model=reported.get("model") or endpoint, status="succeeded" if state == "succeeded" else "failed",
+        duration_ms=max(0, int((utcnow() - created).total_seconds() * 1000)),
+        input_tokens=int(reported.get("input_tokens") or 0), output_tokens=int(reported.get("output_tokens") or 0),
+        cost_usd=actual, error=error, fallback_reason=gen.request.get("fallback_reason", ""),
+    )
 
 
 async def make_scene(project: StudioProject, timeline: Timeline, scene: Scene, cancel: threading.Event) -> StudioAsset:
@@ -218,8 +265,8 @@ async def make_scene(project: StudioProject, timeline: Timeline, scene: Scene, c
                 if choice is None:
                     break
                 refs = [
-                    await _reference(scene, assets[i], width, height, folder, crop=timeline.aspect != "original")
-                    for i in spec.reference_asset_ids[: choice.model.max_references]
+                    await _reference(scene, assets[i], width, height, folder, crop=n == 0 and timeline.aspect != "original")
+                    for n, i in enumerate(spec.reference_asset_ids[: choice.model.max_references])
                 ]
                 periods = await budget.reserve(project.id, project.user_id, choice.estimate_usd)
                 gen = StudioGeneration(
@@ -228,6 +275,8 @@ async def make_scene(project: StudioProject, timeline: Timeline, scene: Scene, c
                     request={
                         "prompt": spec.prompt, "seed": spec.seed, "seconds": choice.seconds, "resolution": choice.resolution,
                         "aspect": aspect, "references": spec.reference_asset_ids, "periods": periods,
+                        "requested_model": options[0].model.endpoint,
+                        "fallback_reason": f"{options[0].model.label} failed: {last}" if choice.model.id != options[0].model.id else "",
                     },
                 )
                 try:
@@ -259,7 +308,9 @@ async def make_scene(project: StudioProject, timeline: Timeline, scene: Scene, c
                 asset = await projects.save_asset(
                     user_id=project.user_id, project_id=project.id, path=raw, role="generated", filename=scene.title, consent=True,
                     provenance={
-                        "provider": gen.provider, "model": model.label if model else gen.model_id, "endpoint": model.endpoint if model else "",
+                        "provider": gen.provider, "model": model.label if model else gen.model_id,
+                        "endpoint": (gen.request.get("usage") or {}).get("model") or (model.endpoint if model else ""),
+                        "fallback_reason": gen.request.get("fallback_reason", ""),
                         "task": spec.task, "prompt": spec.prompt, "seed": spec.seed, "references": spec.reference_asset_ids,
                         "resolution": gen.request["resolution"], "cost_usd": gen.reserved_usd, "simulated": simulated,
                         "problems": problems, "made_at": utcnow().isoformat(),
@@ -300,6 +351,13 @@ def _scratch() -> Path:
 async def run(project: StudioProject, version: StudioVersion, cancel: threading.Event, progress: Callable[[float, str], None]) -> dict[str, Any]:
     """Make every waiting shot, then put the finished ones into the current version."""
     todo = waiting(version.timeline)
+    # A fresh approval may try again after attempts that were refused without charge.
+    for scene in todo:
+        keys = [_key(project, scene, version.timeline, n) for n in range(MAX_ATTEMPTS)]
+        rows = [r for r in [await StudioGeneration.get(k) for k in keys] if r]
+        if len(rows) == MAX_ATTEMPTS and all(r.state == "failed" and not r.actual_usd for r in rows):
+            for r in rows:
+                await r.delete()
     made: dict[str, StudioAsset] = {}
     failures: dict[str, str] = {}
     gate = asyncio.Semaphore(PARALLEL)

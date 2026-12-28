@@ -17,6 +17,7 @@ from fastapi import HTTPException
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
+from apps.api.core.config import settings
 from apps.api.models.database import utcnow
 from apps.api.studio import budget, generate, policy, projects, quality, store
 from apps.api.studio.config import studio_settings
@@ -28,13 +29,28 @@ from apps.api.studio.schemas import Timeline
 logger = logging.getLogger(__name__)
 LEASE = timedelta(seconds=45)
 KEEP_PREVIEWS = 4
-ACTIVE = ["queued", "running"]
+# Development shares a database with production but keeps files locally, so its jobs
+# wait in their own state. A production worker never picks them up.
+LOCAL = "queued_local"
+ACTIVE = ["queued", LOCAL, "running"]
+
+
+def _queue() -> str:
+    return "local" if settings.is_development else ""
+
+
+def _waiting() -> str:
+    return LOCAL if _queue() else "queued"
+
+
+def public_state(state: str) -> str:
+    return "queued" if state == LOCAL else state
 
 
 async def enqueue(project: StudioProject, version: StudioVersion, kind: str, params: dict[str, Any], key: str) -> StudioJob:
     """Queue work once. The same key returns the same job; a failed one is started again."""
     existing = await StudioJob.find_one(StudioJob.user_id == project.user_id, StudioJob.idempotency_key == key)
-    if existing and existing.state in {"queued", "running", "succeeded"}:
+    if existing and existing.state in {*ACTIVE, "succeeded"}:
         return existing
     active = await StudioJob.find(StudioJob.user_id == project.user_id, {"state": {"$in": ACTIVE}}).to_list()
     if kind == "render":
@@ -46,13 +62,14 @@ async def enqueue(project: StudioProject, version: StudioVersion, kind: str, par
     if len(active) >= studio_settings.STUDIO_MAX_ACTIVE_JOBS:
         raise HTTPException(status_code=429, detail="You already have work running. Wait for it to finish or cancel it.")
     fresh = {
-        "state": "queued", "stage": "Waiting", "progress": 0, "attempts": 0, "cancel_requested": False, "error": "", "result": {},
+        "state": _waiting(), "queue": _queue(), "stage": "Waiting", "progress": 0, "attempts": 0, "cancel_requested": False, "error": "", "result": {},
         "run_after": utcnow(), "updated_at": utcnow(), "params": params,
     }
     if existing:
         await existing.set(fresh)
         return existing
-    job = StudioJob(user_id=project.user_id, project_id=project.id, version_id=version.id, kind=kind, params=params, idempotency_key=key)
+    job = StudioJob(user_id=project.user_id, project_id=project.id, version_id=version.id, kind=kind, params=params, idempotency_key=key,
+                    state=_waiting(), queue=_queue())
     try:
         await job.insert()
     except DuplicateKeyError:
@@ -67,15 +84,16 @@ async def request_render(project: StudioProject, version: StudioVersion, quality
 async def cancel(job: StudioJob) -> None:
     jobs = StudioJob.get_pymongo_collection()
     done = await jobs.find_one_and_update(
-        {"_id": job.id, "state": "queued"}, {"$set": {"state": "cancelled", "stage": "Cancelled", "updated_at": utcnow()}})
+        {"_id": job.id, "state": {"$in": ["queued", LOCAL]}}, {"$set": {"state": "cancelled", "stage": "Cancelled", "updated_at": utcnow()}})
     if done is None:
         await jobs.update_one({"_id": job.id, "state": "running"}, {"$set": {"cancel_requested": True}})
 
 
 async def claim(owner: str) -> StudioJob | None:
     now = utcnow()
+    mine = {"queue": "local"} if _queue() else {"queue": {"$in": ["", None]}}
     row = await StudioJob.get_pymongo_collection().find_one_and_update(
-        {"$or": [{"state": "queued", "run_after": {"$lte": now}}, {"state": "running", "lease_until": {"$lt": now}}]},
+        {**mine, "$or": [{"state": _waiting(), "run_after": {"$lte": now}}, {"state": "running", "lease_until": {"$lt": now}}]},
         {"$set": {"state": "running", "lease_owner": owner, "lease_until": now + LEASE, "updated_at": now}, "$inc": {"attempts": 1}},
         sort=[("created_at", 1)], return_document=ReturnDocument.AFTER,
     )
@@ -193,7 +211,9 @@ async def run_job(job: StudioJob, owner: str) -> None:
     heart = asyncio.create_task(beat())
     outcome: dict[str, Any]
     try:
-        handler = {"render": _render, "generate": _generate}[job.kind]
+        from apps.api.studio import analysis
+
+        handler = {"render": _render, "generate": _generate, "analyse": analysis.run}[job.kind]
         outcome = {"state": "succeeded", "stage": "Done", "progress": 1, "result": await handler(job, stop, progress), "error": ""}
     except Cancelled:
         outcome = {"state": "cancelled", "stage": "Cancelled"}
@@ -203,12 +223,13 @@ async def run_job(job: StudioJob, owner: str) -> None:
         # The server is shutting down. Hand the job back for the next worker.
         stop.set()
         heart.cancel()
-        await end(state="queued", stage="Waiting", run_after=utcnow())
+        await end(state=_waiting(), stage="Waiting", run_after=utcnow())
         raise
     except Exception:
         logger.exception("Studio job %s failed", job.id)
-        if job.attempts < job.max_attempts:
-            outcome = {"state": "queued", "stage": "Trying again", "run_after": utcnow() + timedelta(seconds=5 * 2 ** job.attempts)}
+        # An analysis may already have paid for its model call, so it isn't repeated automatically.
+        if job.attempts < job.max_attempts and job.kind != "analyse":
+            outcome = {"state": _waiting(), "stage": "Trying again", "run_after": utcnow() + timedelta(seconds=5 * 2 ** job.attempts)}
         else:
             outcome = {"state": "failed", "stage": "Stopped", "error": "Something went wrong on our side. Try it again."}
     heart.cancel()

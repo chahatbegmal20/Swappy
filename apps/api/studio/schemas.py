@@ -158,6 +158,9 @@ class TextItem(Strict):
     style: TextStyle = "title"
     offset: float = Field(0, ge=0)
     duration: float = Field(2.5, ge=0.2, le=60)
+    # Where the text sits, as fractions of the frame. Unset uses the style's own place.
+    x: Optional[float] = Field(None, ge=0.05, le=0.95)
+    y: Optional[float] = Field(None, ge=0.05, le=0.95)
 
 
 class AudioItem(Strict):
@@ -186,6 +189,13 @@ class Captions(Strict):
     style: CaptionStyle = "highlight"
 
 
+class Levels(Strict):
+    """Independent output levels for the clips' own sound and the music. 1 is unchanged."""
+
+    original: float = Field(1, ge=0, le=1.5)
+    music: float = Field(1, ge=0, le=1.5)
+
+
 class Timeline(Strict):
     # Edits change several fields in turn, so the whole timeline is validated once at the end.
     model_config = ConfigDict(extra="forbid", validate_assignment=False)
@@ -201,6 +211,7 @@ class Timeline(Strict):
     text: list[TextItem] = Field(default_factory=list, max_length=120)
     audio: list[AudioItem] = Field(default_factory=list, max_length=120)
     captions: Captions = Field(default_factory=Captions)
+    levels: Levels = Field(default_factory=Levels)
 
     @model_validator(mode="after")
     def references_exist(self):
@@ -249,6 +260,32 @@ class Brief(Strict):
     target_seconds: float = Field(15, ge=1, le=MAX_TIMELINE_SECONDS)
     planned_by: Literal["rules", "language_model"] = "rules"
     notes: list[str] = Field(default_factory=list, max_length=20)
+
+
+Platform = Literal["", "instagram_reels", "youtube_shorts", "youtube", "tiktok", "facebook", "linkedin"]
+
+
+class Metadata(Strict):
+    """Publishing and audience context entered by the owner."""
+
+    title: str = Field("", max_length=160)
+    description: str = Field("", max_length=2200)
+    hashtags: list[str] = Field(default_factory=list, max_length=30)
+    category: str = Field("", max_length=80)
+    platform: Platform = ""
+    audience: str = Field("", max_length=300)
+    region: str = Field("", max_length=80)
+    language: str = Field("", max_length=40)
+    objective: str = Field("", max_length=300)
+    niche: str = Field("", max_length=120)
+    brand: str = Field("", max_length=800)
+    draft_generation: bool = False
+
+    @model_validator(mode="after")
+    def tidy(self):
+        tags = [t.strip().lstrip("#")[:60] for t in self.hashtags if t.strip().lstrip("#")]
+        object.__setattr__(self, "hashtags", tags)
+        return self
 
 
 # --- Edit operations -------------------------------------------------------
@@ -420,8 +457,69 @@ class Regenerate(Strict):
     instruction: str = Field(min_length=1, max_length=1000)
 
 
+class SetLevels(Strict):
+    op: Literal["set_levels"]
+    original: Optional[float] = Field(None, ge=0, le=1.5)
+    music: Optional[float] = Field(None, ge=0, le=1.5)
+
+
+class AddScene(Strict):
+    """Put a file on the timeline, optionally only part of it."""
+
+    op: Literal["add_scene"]
+    asset_id: str
+    index: Optional[int] = Field(None, ge=0, le=MAX_SCENES)
+    source_in: float = Field(0, ge=0)
+    duration: Optional[float] = Field(None, ge=0.2, le=MAX_TIMELINE_SECONDS)
+    title: str = Field("", max_length=120)
+
+
+class DuplicateScene(Strict):
+    op: Literal["duplicate_scene"]
+    scene_id: str
+
+
+class SetFrame(Strict):
+    op: Literal["set_frame"]
+    scene_id: str = ALL
+    fit: Optional[Literal["cover", "blur"]] = None
+    focus_x: Optional[float] = Field(None, ge=0, le=1)
+    focus_y: Optional[float] = Field(None, ge=0, le=1)
+
+
+class PlaceText(Strict):
+    op: Literal["place_text"]
+    text_id: str
+    x: Optional[float] = Field(None, ge=0.05, le=0.95)
+    y: Optional[float] = Field(None, ge=0.05, le=0.95)
+    offset: Optional[float] = Field(None, ge=0)
+    duration: Optional[float] = Field(None, ge=0.2, le=60)
+    style: Optional[TextStyle] = None
+
+
+class RemoveCutaway(Strict):
+    op: Literal["remove_cutaway"]
+    cutaway_id: str
+
+
+class AddAudio(Strict):
+    op: Literal["add_audio"]
+    asset_id: str
+    role: Literal["voiceover", "sfx"] = "voiceover"
+    start: float = Field(0, ge=0)
+
+
+class KeepClips(Strict):
+    """Replace the cut with chosen moments of one clip."""
+
+    op: Literal["keep_clips"]
+    asset_id: str
+    spans: list[tuple[float, float]] = Field(min_length=1, max_length=12)
+
+
 EditOp = Annotated[
     Union[
+        SetLevels, AddScene, DuplicateScene, SetFrame, PlaceText, RemoveCutaway, AddAudio, KeepClips,
         SetGrade, SetLook, RemoveScene, MoveScene, TrimScene, SplitScene, FitDuration, SetAspect,
         SetTransition, SetMotion, SetSpeed, SetStabilise, SetSceneAudio, SetChromaKey, RemoveAudio,
         SetMusic, AddSound, SetAudioGain, AddText, EditText, RemoveText, SetCaptions, RemovePauses,

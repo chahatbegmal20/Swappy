@@ -78,6 +78,8 @@ def assess(path: Path, timeline: Timeline, sources: dict[str, Source], size: tup
         quiet_piece = not any(a.role in {"music", "voiceover"} for a in timeline.audio) and not any(
             s.info.has_audio for k, s in sources.items() if k in {x.asset_id for x in timeline.scenes})
         low, high = (-32, -15) if quiet_piece else (-17, -12)
+        if timeline.levels.original < 1 or timeline.levels.music < 1:
+            low = -40
         if loud is not None:
             add("loudness", "Loudness", "measured", low <= loud <= high, f"{loud:.1f} LUFS", "Outside the usual range for social video. Check the original recording's level.")
         if peak is not None:

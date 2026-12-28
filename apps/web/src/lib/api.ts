@@ -173,6 +173,7 @@ export interface AgentModelInfo {
 export interface AgentStatus {
   configured: boolean;
   preferred_model: string;
+  can_choose_model?: boolean;
   daily_limit: number;
   chats_used_today: number;
   chats_remaining_today: number;

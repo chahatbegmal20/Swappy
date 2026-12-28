@@ -4,6 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import Response
 
+from apps.api.ai import entitlements, router as ai_router
 from apps.api.core.config import settings
 from apps.api.core.security import get_current_user
 from apps.api.models.database import User, utcnow
@@ -23,8 +24,14 @@ router = APIRouter(prefix="/agents", tags=["agents"])
 
 @router.get("/models", response_model=list[AgentModelInfo])
 async def list_models(current_user: User = Depends(get_current_user)):
-    _ = current_user
-    return [AgentModelInfo(**m) for m in agent_service.list_free_models()]
+    ent = entitlements.for_user(current_user)
+    if not ent.choose_model:
+        return []
+    seen = await ai_router.available_ids("groq")
+    return [
+        AgentModelInfo(id=m.id, label=m.label, best_for=m.note)
+        for m in entitlements.chat_models(ent) if seen is None or m.id in seen
+    ]
 
 
 @router.get("/status", response_model=AgentStatusResponse)
@@ -38,10 +45,10 @@ async def update_agent_settings(
     current_user: User = Depends(get_current_user),
 ):
     if body.preferred_model is not None:
-        model = agent_service.resolve_model(body.preferred_model)
-        current_user.preferred_agent_model = model
-        current_user.updated_at = utcnow()
-        await current_user.save()
+        if not entitlements.for_user(current_user).choose_model:
+            raise HTTPException(status_code=403, detail="Choosing an AI model needs Platinum or above.")
+        model = entitlements.require_chat_model(current_user, body.preferred_model).id
+        await current_user.set({"preferred_agent_model": model, "updated_at": utcnow()})
     return AgentStatusResponse(**agent_service.status_payload(current_user))
 
 
@@ -111,6 +118,7 @@ async def agent_chat_media(
     current_user: User = Depends(get_current_user),
 ):
     """Chat about a video, movie, audio file, or image using free Groq models."""
+    entitlements.require_chat_model(current_user, model or None)
     api_key = settings.resolve_agent_api_key()
     if not api_key:
         raise HTTPException(

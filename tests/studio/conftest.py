@@ -61,6 +61,7 @@ async def studio(tmp_path, monkeypatch):
     for name, value in {
         "STUDIO_DIR": str(tmp_path / "studio"), "STUDIO_WORKER": True, "STUDIO_SIMULATED_GENERATION": True, "STUDIO_PAID_GENERATION": False,
         "FAL_KEY": "", "GEMINI_API_KEY": "", "STUDIO_MONTHLY_CAP_USD": 0, "STUDIO_USER_DAILY_CAP_USD": 0, "STUDIO_MAX_ACTIVE_JOBS": 2,
+        "STUDIO_MODEL_DISCOVERY": False, "STUDIO_MUSIC_DISCOVERY": False,
     }.items():
         monkeypatch.setattr(studio_settings, name, value)
     SimulatedProvider.fail_next = []

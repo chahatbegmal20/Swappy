@@ -116,10 +116,13 @@ def build_ass(
         body = escape(item.text)
         if item.style == "hook":
             body = body.upper()
+        place = ""
+        if item.x is not None and item.y is not None:
+            place = f"{{\\an5\\pos({round(item.x * width)},{round(item.y * height)})}}"
         if timeline.output != "video":
-            add(1, 0, 10, item.style, body)
+            add(1, 0, 10, item.style, place + body)
         elif body:
-            add(1, start, end, item.style, motion[item.style] + body)
+            add(1, start, end, item.style, place + motion[item.style] + body)
 
     if timeline.captions.enabled and timeline.output == "video":
         style = timeline.captions.style

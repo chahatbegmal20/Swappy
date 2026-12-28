@@ -23,7 +23,7 @@ REST_MINUTES = 10
 
 class Price(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    unit: Literal["second", "megapixel"]
+    unit: Literal["second", "megapixel", "image"]
     by_resolution: dict[str, float] = Field(default_factory=dict)
     first: float = 0
     extra: float = 0
@@ -48,6 +48,8 @@ class Model(BaseModel):
     checked: str
 
     def estimate(self, *, resolution: str, seconds: int, width: int, height: int, references: int) -> float:
+        if self.price.unit == "image":
+            return round(self.price.by_resolution[resolution] + self.price.input_allowance, 4)
         if self.price.unit == "second":
             return round(self.price.by_resolution[resolution] * seconds + self.price.input_allowance, 4)
         # Providers round megapixels up, so the estimate does too.
@@ -65,7 +67,20 @@ class Choice(BaseModel):
 @lru_cache
 def registry() -> list[Model]:
     data = json.loads((Path(__file__).parent / "registry.json").read_text(encoding="utf-8"))
-    return [Model.model_validate(m) for m in data["models"]]
+    from apps.api.ai import registry as ai
+
+    overrides = {
+        "gemini-omni-flash": studio_settings.GEMINI_VIDEO_MODEL,
+        "gemini-omni-flash-edit": studio_settings.GEMINI_VIDEO_MODEL,
+        "gemini-nano-banana": studio_settings.GEMINI_IMAGE_MODEL,
+    }
+    found = []
+    for raw in data["models"]:
+        model = Model.model_validate(raw)
+        if model.id in overrides and overrides[model.id] != model.endpoint:
+            model = model.model_copy(update={"endpoint": overrides[model.id], "label": ai.label(overrides[model.id])})
+        found.append(model)
+    return found
 
 
 def adapter(provider: str) -> Provider:
@@ -99,14 +114,30 @@ async def record(model_id: str, ok: bool) -> None:
     await circuit.save()
 
 
+def _resolution(model: Model, mode: str, draft: bool) -> str:
+    if draft and "360p" in model.resolutions:
+        return "360p"
+    if mode == "economy":
+        return "720p" if "720p" in model.resolutions else model.resolutions[0]
+    return model.resolutions[-1]
+
+
+def gemini_pinned(task: str) -> bool:
+    """When Google is connected, its models are the only ones used for tasks they cover."""
+    return any(m.provider == "gemini" and task in m.tasks and usable(m) for m in registry())
+
+
 async def choose(
-    *, task: str, mode: str, aspect: str, seconds: float, width: int, height: int, references: int
+    *, task: str, mode: str, aspect: str, seconds: float, width: int, height: int, references: int, draft: bool = False,
 ) -> list[Choice]:
     """Models that can do this, best first for the chosen mode. Empty if none can."""
     resting = await rested_models()
+    pinned = gemini_pinned(task)
     choices: list[Choice] = []
     for model in registry():
         if task not in model.tasks or not usable(model) or model.id in resting:
+            continue
+        if pinned and model.provider != "gemini":
             continue
         if references > 0 and model.max_references < 1:
             continue
@@ -117,7 +148,7 @@ async def choose(
             continue
         if task == "text_to_video" and model.aspects and aspect not in model.aspects:
             continue
-        resolution = "720p" if mode == "economy" and "720p" in model.resolutions else model.resolutions[-1]
+        resolution = _resolution(model, mode, draft)
         cost = model.estimate(
             resolution=resolution, seconds=length, width=width, height=height,
             references=min(references, model.max_references),

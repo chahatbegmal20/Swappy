@@ -47,7 +47,7 @@ _MODEL_META: dict[str, dict[str, str]] = {
     },
     "qwen/qwen3.8-27b": {
         "label": "Qwen 3.8 27B",
-        "best_for": "Reads images and stills from video, on the free plan",
+        "best_for": "Reads images and stills from video",
     },
 }
 
@@ -241,11 +241,9 @@ async def bump_daily_quota(user: User) -> None:
 
 
 def _daily_limit_for(access: str) -> int:
-    if access == "platinum":
-        return 20
-    if access == "house":
-        return 80
-    return max(1, int(settings.AGENT_DAILY_CHAT_LIMIT or 40))
+    from apps.api.ai import entitlements
+
+    return entitlements.for_tier(access).daily_ai_calls
 
 
 def status_payload(user: User) -> dict[str, Any]:
@@ -253,10 +251,13 @@ def status_payload(user: User) -> dict[str, Any]:
     used = int(user.agent_chats_today or 0) if user.agent_chats_day == today else 0
     access = subscription_service.groq_access(user)
     limit = _daily_limit_for(access)
+    from apps.api.ai import entitlements
+
     sub = subscription_service.status_for(user)
     return {
         "configured": platform_key_configured(),
-        "preferred_model": settings.AGENT_DEFAULT_MODEL,
+        "preferred_model": entitlements.require_chat_model(user, None).id,
+        "can_choose_model": entitlements.for_user(user).choose_model,
         "daily_limit": limit,
         "chats_used_today": used,
         "chats_remaining_today": max(0, limit - used),
@@ -805,7 +806,10 @@ async def chat(
 ) -> dict[str, Any]:
     text = message.strip()
     filename = attachment[0] if attachment else ""
+    from apps.api.ai import entitlements, usage
+
     access = subscription_service.require_groq_access(user, project_id=project_id)
+    conversational = entitlements.require_chat_model(user, model).id
     media_refusal = wants_generated_media(text, filename)
     api_key = settings.resolve_agent_api_key()
     chosen_model = "studio"
@@ -832,9 +836,9 @@ async def chat(
         try:
             if access in subscription_service.GROQ_PLANS:
                 await ensure_daily_quota(user, limit=_daily_limit_for(access))
-            chosen_model = force_model or resolve_model(model, user.preferred_agent_model)
-            if force_model and force_model not in set(settings.agent_free_model_ids()):
-                chosen_model = resolve_model(model, user.preferred_agent_model)
+            chosen_model = conversational
+            if force_model and force_model in set(settings.agent_free_model_ids()):
+                chosen_model = force_model
             project_ctx = await build_project_context(user, state["project_id"])
             trends_ctx = await build_trend_context(include_trends=include_trends)
             instruction = PLATINUM_INSTRUCTION if access == "platinum" else CREATOR_COACH_INSTRUCTION
@@ -853,6 +857,11 @@ async def chat(
                 image_mime=image_mime,
             )
             await bump_daily_quota(user)
+            await usage.record(
+                user.id, "multimodal_analysis" if image_bytes else "conversation", stage="AI help chat",
+                requested_model=model or conversational, resolved_model=chosen_model, provider="groq", actual_model=chosen_model,
+                fallback_reason="An image was attached, so the vision model read it." if chosen_model != conversational else "",
+            )
         except Exception:
             if reserved:
                 await subscription_service.release_trial_prompt(user)
