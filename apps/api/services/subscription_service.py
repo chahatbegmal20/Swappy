@@ -13,6 +13,7 @@ wait for that refresh, or choose a weekly plan:
 """
 from __future__ import annotations
 
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -22,6 +23,7 @@ from apps.api.models.database import User, utcnow
 
 TRIAL_LIMIT = 2
 TRIAL_DAYS = 28
+trial_reserved: ContextVar[bool] = ContextVar("trial_reserved", default=False)
 PLANS = ("silver", "platinum", "radiant", "studio", "house")
 GROQ_PLANS = {"platinum", "radiant", "studio", "house"}
 COUNTRY_CODES = {
@@ -111,6 +113,95 @@ def consume_trial_prompt(user: User) -> None:
         return
     refresh_trial_if_due(user)
     user.agent_trial_uses = int(user.agent_trial_uses or 0) + 1
+
+
+def _trial_fields(row: dict[str, Any]) -> tuple[str, int, datetime | None, datetime | None]:
+    plan = (row.get("subscription_plan") or "free").strip().lower()
+    if plan not in {"free", *PLANS}:
+        plan = "free"
+    uses = int(row.get("agent_trial_uses") or 0)
+    started = _aware(row.get("agent_trial_started_at"))
+    created = _aware(row.get("created_at"))
+    return plan, uses, started, created
+
+
+def _window_start(started: datetime | None, created: datetime | None) -> datetime:
+    return started or created or utcnow()
+
+
+async def refresh_trial_fields(user: User) -> None:
+    """Copy the stored trial count back onto this request before a full user save."""
+    row = await User.get_pymongo_collection().find_one({"_id": user.id})
+    if not row:
+        return
+    user.agent_trial_uses = int(row.get("agent_trial_uses") or 0)
+    user.agent_trial_started_at = row.get("agent_trial_started_at")
+
+
+async def reserve_trial_prompt(user: User) -> bool:
+    """Hold one free prompt before model work. Paid plans are not counted.
+
+    Returns True when a free prompt was held. Raises 402 when none remain.
+    """
+    if normalize_plan(user) in GROQ_PLANS:
+        return False
+    users = User.get_pymongo_collection()
+    for _ in range(8):
+        row = await users.find_one({"_id": user.id})
+        if row is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Account not found.")
+        plan, uses, started, created = _trial_fields(row)
+        if plan in GROQ_PLANS:
+            return False
+        now = utcnow()
+        expired = now >= _window_start(started, created) + timedelta(days=TRIAL_DAYS)
+        if not expired and uses >= TRIAL_LIMIT:
+            user.agent_trial_uses = uses
+            user.agent_trial_started_at = started
+            require_groq_access(user, project_id=None)
+        new_uses = 1 if expired else uses + 1
+        if expired:
+            new_started = now
+        elif started is not None:
+            new_started = started
+        else:
+            new_started = created or now
+        match: dict[str, Any] = {"_id": user.id, "agent_trial_uses": row.get("agent_trial_uses", 0)}
+        if "agent_trial_started_at" in row:
+            match["agent_trial_started_at"] = row.get("agent_trial_started_at")
+        else:
+            match["$or"] = [{"agent_trial_started_at": None}, {"agent_trial_started_at": {"$exists": False}}]
+        updated = await users.find_one_and_update(
+            match,
+            {"$set": {"agent_trial_uses": new_uses, "agent_trial_started_at": new_started, "updated_at": now}},
+        )
+        if updated is not None:
+            user.agent_trial_uses = new_uses
+            user.agent_trial_started_at = new_started
+            trial_reserved.set(True)
+            return True
+    require_groq_access(user, project_id=None)
+    raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="The free prompt count could not be reserved. Try again.")
+
+
+async def release_trial_prompt(user: User) -> None:
+    """Return a prompt that was reserved for work that did not finish."""
+    users = User.get_pymongo_collection()
+    for _ in range(8):
+        row = await users.find_one({"_id": user.id})
+        if row is None:
+            return
+        uses = int(row.get("agent_trial_uses") or 0)
+        if uses <= 0:
+            user.agent_trial_uses = 0
+            return
+        updated = await users.find_one_and_update(
+            {"_id": user.id, "agent_trial_uses": uses},
+            {"$set": {"agent_trial_uses": uses - 1, "updated_at": utcnow()}},
+        )
+        if updated is not None:
+            user.agent_trial_uses = uses - 1
+            return
 
 
 def uses_qwen_analysis(user: User) -> bool:

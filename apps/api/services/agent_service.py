@@ -215,6 +215,7 @@ async def ensure_daily_quota(user: User, limit: Optional[int] = None) -> tuple[i
     if user.agent_chats_day != today:
         user.agent_chats_day = today
         user.agent_chats_today = 0
+        await subscription_service.refresh_trial_fields(user)
         await user.save()
     used = int(user.agent_chats_today or 0)
     if used >= limit:
@@ -235,6 +236,7 @@ async def bump_daily_quota(user: User) -> None:
         user.agent_chats_today = 0
     user.agent_chats_today = int(user.agent_chats_today or 0) + 1
     user.updated_at = utcnow()
+    await subscription_service.refresh_trial_fields(user)
     await user.save()
 
 
@@ -824,31 +826,37 @@ async def chat(
                     "(free key from https://console.groq.com/keys)."
                 ),
             )
-        if access in subscription_service.GROQ_PLANS:
-            await ensure_daily_quota(user, limit=_daily_limit_for(access))
-        chosen_model = force_model or resolve_model(model, user.preferred_agent_model)
-        if force_model and force_model not in set(settings.agent_free_model_ids()):
-            chosen_model = resolve_model(model, user.preferred_agent_model)
-        project_ctx = await build_project_context(user, state["project_id"])
-        trends_ctx = await build_trend_context(include_trends=include_trends)
-        instruction = PLATINUM_INSTRUCTION if access == "platinum" else CREATOR_COACH_INSTRUCTION
-        reply = await _run_groq_agent(
-            api_key=api_key,
-            model=chosen_model,
-            user=user,
-            state=state,
-            user_message=text,
-            project_ctx=project_ctx,
-            trends_ctx=trends_ctx,
-            instruction=instruction,
-            history=_history_messages(list(thread.messages or []) if thread else []),
-            media_note=media_note,
-            image_bytes=image_bytes,
-            image_mime=image_mime,
-        )
+        reserved = False
         if access == "trial":
-            subscription_service.consume_trial_prompt(user)
-        await bump_daily_quota(user)
+            reserved = await subscription_service.reserve_trial_prompt(user)
+        try:
+            if access in subscription_service.GROQ_PLANS:
+                await ensure_daily_quota(user, limit=_daily_limit_for(access))
+            chosen_model = force_model or resolve_model(model, user.preferred_agent_model)
+            if force_model and force_model not in set(settings.agent_free_model_ids()):
+                chosen_model = resolve_model(model, user.preferred_agent_model)
+            project_ctx = await build_project_context(user, state["project_id"])
+            trends_ctx = await build_trend_context(include_trends=include_trends)
+            instruction = PLATINUM_INSTRUCTION if access == "platinum" else CREATOR_COACH_INSTRUCTION
+            reply = await _run_groq_agent(
+                api_key=api_key,
+                model=chosen_model,
+                user=user,
+                state=state,
+                user_message=text,
+                project_ctx=project_ctx,
+                trends_ctx=trends_ctx,
+                instruction=instruction,
+                history=_history_messages(list(thread.messages or []) if thread else []),
+                media_note=media_note,
+                image_bytes=image_bytes,
+                image_mime=image_mime,
+            )
+            await bump_daily_quota(user)
+        except Exception:
+            if reserved:
+                await subscription_service.release_trial_prompt(user)
+            raise
 
     project_id = state.get("project_id")
     if thread is None:
@@ -876,6 +884,7 @@ async def chat(
 
     user.agent_thread_id = thread.id
     user.updated_at = utcnow()
+    await subscription_service.refresh_trial_fields(user)
     await user.save()
 
     if project_id and reply.strip() and not media_refusal:

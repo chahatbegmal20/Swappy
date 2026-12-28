@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from apps.api.core.config import settings
 from apps.api.core.security import get_current_user
 from apps.api.models.database import User, utcnow
 from apps.api.services import subscription_service
@@ -210,19 +211,26 @@ async def send_message(project_id: str, body: Message, user: User = Depends(get_
     project = await projects.owned_project(user, project_id)
     text = body.text.strip()
     plain = re.sub(r"[^a-z ]", "", text.lower()).strip()
+    # Undo and redo never call the language model. Every other message does, including
+    # those same words on a project that has nothing to undo.
     counts = plain not in {"undo", "undo that", "go back", "revert", "revert that", "redo", "redo that"}
-    if counts and subscription_service.groq_access(user) == "locked":
-        subscription_service.require_groq_access(user, project_id=project_id)
+    reserved = False
+    if counts:
+        reserved = await subscription_service.reserve_trial_prompt(user)
     try:
         version = await projects.converse(user, project, text)
     except policy.PolicyError as exc:
+        if reserved:
+            await subscription_service.release_trial_prompt(user)
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except (patches.EditError, MediaError) as exc:
+        if reserved:
+            await subscription_service.release_trial_prompt(user)
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    if counts:
-        subscription_service.consume_trial_prompt(user)
-        user.updated_at = utcnow()
-        await user.save()
+    except Exception:
+        if reserved:
+            await subscription_service.release_trial_prompt(user)
+        raise
     await _preview(project, version)
     return await _state(project)
 
@@ -234,10 +242,24 @@ async def edit(project_id: str, body: EditPatch, user: User = Depends(get_curren
     current = await projects.head(project)
     if current is None:
         raise HTTPException(status_code=409, detail="Describe what you want to make first.")
+    reserved = False
+    wants_captions = any(getattr(op, "op", None) == "set_captions" and getattr(op, "enabled", False) for op in body.ops)
+    if (
+        wants_captions
+        and settings.resolve_agent_api_key()
+        and await projects.needs_transcription(project.id, current.timeline.asset_ids())
+    ):
+        reserved = await subscription_service.reserve_trial_prompt(user)
     try:
         version, outcome = await projects.apply_ops(user, project, current, body.ops)
     except (patches.EditError, policy.PolicyError, MediaError) as exc:
+        if reserved:
+            await subscription_service.release_trial_prompt(user)
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception:
+        if reserved:
+            await subscription_service.release_trial_prompt(user)
+        raise
     await _preview(project, version)
     return {**await _state(project), "notes": outcome.notes}
 
