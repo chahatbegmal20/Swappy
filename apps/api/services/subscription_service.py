@@ -1,7 +1,8 @@
 """Studio subscriptions.
 
-Each free or Silver account gets 2 AI prompts a month.
-After that the account can wait until next month, or choose a weekly plan:
+Each free or Silver account gets 2 AI prompts at signup.
+Those 2 prompts refresh every 28 days. After they are used, the account can
+wait for that refresh, or choose a weekly plan:
 
 - silver: in-house model for trends and the rest of the score, with those 2 free AI uses included
 - platinum, radiant, studio, house: Qwen reads trends and every other score
@@ -12,6 +13,7 @@ After that the account can wait until next month, or choose a weekly plan:
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import HTTPException, status
@@ -19,6 +21,7 @@ from fastapi import HTTPException, status
 from apps.api.models.database import User, utcnow
 
 TRIAL_LIMIT = 2
+TRIAL_DAYS = 28
 PLANS = ("silver", "platinum", "radiant", "studio", "house")
 GROQ_PLANS = {"platinum", "radiant", "studio", "house"}
 COUNTRY_CODES = {
@@ -55,13 +58,29 @@ def normalize_plan(user: User) -> str:
     return plan
 
 
-def trial_month() -> str:
-    return utcnow().strftime("%Y-%m")
+def _aware(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value
+
+
+def trial_started_at(user: User) -> datetime:
+    started = _aware(getattr(user, "agent_trial_started_at", None))
+    if started is not None:
+        return started
+    created = _aware(getattr(user, "created_at", None))
+    return created or utcnow()
+
+
+def trial_refresh_due(user: User) -> bool:
+    return utcnow() >= trial_started_at(user) + timedelta(days=TRIAL_DAYS)
 
 
 def trial_uses(user: User) -> int:
-    """Uses count only inside the current UTC month."""
-    if (getattr(user, "agent_trial_month", None) or "") != trial_month():
+    """Uses count only inside the current 28-day window."""
+    if trial_refresh_due(user):
         return 0
     return int(getattr(user, "agent_trial_uses", 0) or 0)
 
@@ -70,14 +89,27 @@ def trials_remaining(user: User) -> int:
     return max(0, TRIAL_LIMIT - trial_uses(user))
 
 
+def refresh_trial_if_due(user: User) -> None:
+    """Start the 28-day window at signup, and restore 2 prompts when it ends."""
+    started = _aware(getattr(user, "agent_trial_started_at", None))
+    if started is None:
+        created = _aware(getattr(user, "created_at", None)) or utcnow()
+        if utcnow() >= created + timedelta(days=TRIAL_DAYS):
+            user.agent_trial_uses = 0
+            user.agent_trial_started_at = utcnow()
+        else:
+            user.agent_trial_started_at = created
+        return
+    if trial_refresh_due(user):
+        user.agent_trial_uses = 0
+        user.agent_trial_started_at = utcnow()
+
+
 def consume_trial_prompt(user: User) -> None:
     """Spend one free prompt. Paid Groq plans are not counted here."""
     if groq_access(user) != "trial":
         return
-    month = trial_month()
-    if (getattr(user, "agent_trial_month", None) or "") != month:
-        user.agent_trial_uses = 0
-        user.agent_trial_month = month
+    refresh_trial_if_due(user)
     user.agent_trial_uses = int(user.agent_trial_uses or 0) + 1
 
 
@@ -108,7 +140,7 @@ def status_for(user: User) -> dict[str, Any]:
         "trial_limit": TRIAL_LIMIT,
         "trial_uses": used,
         "trials_remaining": trials_remaining(user),
-        "trial_month": trial_month(),
+        "trial_days": TRIAL_DAYS,
         "groq_access": groq_access(user),
     }
 
@@ -119,16 +151,16 @@ def require_groq_access(user: User, *, project_id: str | None) -> str:
         plan = normalize_plan(user)
         if plan == "silver":
             detail = (
-                "You've used your 2 free prompts for this month. "
+                "You've used your 2 free prompts for this 28-day period. "
                 "Silver keeps the in-house scorer with you. Choose Radiant, "
                 "the highest Individual plan, or Business Plus, the highest "
-                "Business plan, to keep creating. Or wait until next month."
+                "Business plan, to keep creating. Or wait until the 2 prompts refresh."
             )
         else:
             detail = (
-                "You've used your 2 free prompts for this month. "
+                "You've used your 2 free prompts for this 28-day period. "
                 "Choose Radiant, the highest Individual plan, or Business Plus, "
-                "the highest Business plan, to keep creating. Or wait until next month."
+                "the highest Business plan, to keep creating. Or wait until the 2 prompts refresh."
             )
         raise HTTPException(status_code=status.HTTP_402_PAYMENT_REQUIRED, detail=detail)
     _ = project_id

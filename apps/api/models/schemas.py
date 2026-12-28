@@ -289,7 +289,7 @@ class SubscriptionStatus(BaseModel):
     trial_limit: int
     trial_uses: int
     trials_remaining: int
-    trial_month: str = ""
+    trial_days: int = 28
     groq_access: str
 
 
