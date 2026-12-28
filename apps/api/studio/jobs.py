@@ -59,6 +59,9 @@ async def enqueue(project: StudioProject, version: StudioVersion, kind: str, par
             if job.project_id == project.id and job.kind == "render" and job.params.get("quality") == params.get("quality") == "preview":
                 await cancel(job)
         active = [j for j in active if not (j.project_id == project.id and j.params.get("quality") == "preview")]
+    if kind == "analyse":
+        # Background previews shouldn't stop someone asking for an analysis.
+        active = [j for j in active if not (j.kind == "render" and j.params.get("quality") == "preview")]
     if len(active) >= studio_settings.STUDIO_MAX_ACTIVE_JOBS:
         raise HTTPException(status_code=429, detail="You already have work running. Wait for it to finish or cancel it.")
     fresh = {
