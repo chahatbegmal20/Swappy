@@ -54,6 +54,9 @@ export function Navbar() {
     router.push("/auth/login");
   }
 
+  // An open Studio project has its own top bar and uses the whole window.
+  if (pathname.startsWith("/studio/")) return null;
+
   return (
     <header
       className={cn(
