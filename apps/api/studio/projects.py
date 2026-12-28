@@ -21,6 +21,12 @@ from apps.api.studio.providers import router as models
 from apps.api.studio.schemas import Brief, EditPatch, FitDuration, Timeline
 from apps.api.studio.render import total_seconds
 
+
+def _sentence(text: str) -> str:
+    text = text.strip()
+    return text if not text or text[-1] in ".!?" else f"{text}."
+
+
 ROLES = {"footage", "product", "character", "reference", "music", "voiceover", "sfx"}
 MAX_MESSAGES = 60
 
@@ -363,7 +369,7 @@ async def converse(user: User, project: StudioProject, text: str) -> StudioVersi
                 if models.can_generate() else
                 f"{waiting} {'shot needs' if waiting == 1 else 'shots need'} footage. AI generation isn't connected on this server, so add your own clips or photos to those scenes."
             )
-        await say(project, "studio", " ".join([*reply, *notes]))
+        await say(project, "studio", " ".join(_sentence(part) for part in [*reply, *notes]))
         return version
 
     files = await materials(project.id)

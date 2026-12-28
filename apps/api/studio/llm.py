@@ -75,6 +75,23 @@ async def ask(user: User, system: str, data: dict[str, Any], shape: type[T]) -> 
                 "json_schema": {"name": shape.__name__, "strict": True, "schema": _strict(shape.model_json_schema())},
             },
         })
+        if response.status_code == 400 and "does not match the expected schema" in response.text:
+            # The model sometimes invents a value outside an enum. One more try, then rules take over.
+            logger.warning("Studio language model reply missed the schema, trying once more")
+            response = await agent_service._post_chat(settings.resolve_agent_api_key(), {
+                "model": "openai/gpt-oss-120b",
+                "temperature": 0.2,
+                "max_completion_tokens": 4000,
+                "reasoning_effort": "low",
+                "messages": [
+                    {"role": "system", "content": f"{system}\n\n{GUARD}"},
+                    {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
+                ],
+                "response_format": {
+                    "type": "json_schema",
+                    "json_schema": {"name": shape.__name__, "strict": True, "schema": _strict(shape.model_json_schema())},
+                },
+            })
         if response.status_code >= 400:
             logger.warning("Studio language model returned %s: %s", response.status_code, response.text[:300])
             return None

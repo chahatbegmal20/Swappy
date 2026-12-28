@@ -224,11 +224,11 @@ async def edit(project_id: str, body: EditPatch, user: User = Depends(get_curren
     if current is None:
         raise HTTPException(status_code=409, detail="Describe what you want to make first.")
     try:
-        version, _ = await projects.apply_ops(user, project, current, body.ops)
+        version, outcome = await projects.apply_ops(user, project, current, body.ops)
     except (patches.EditError, policy.PolicyError, MediaError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     await _preview(project, version)
-    return await _state(project)
+    return {**await _state(project), "notes": outcome.notes}
 
 
 @router.put("/projects/{project_id}/scenes/{scene_id}/media")
