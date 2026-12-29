@@ -257,7 +257,13 @@ export const tc = (s: number) => {
   return `${Math.floor(v / 60)}:${String(Math.floor(v % 60)).padStart(2, "0")}`;
 };
 export const tcf = (s: number) => `${tc(s)}.${Math.floor((Math.max(0, s) % 1) * 10)}`;
-export const money = (usd: number) => `US$${usd.toFixed(usd > 0 && usd < 0.01 ? 3 : 2)}`;
+/** Creators see tokens. One token is one tenth of a US cent of generation. */
+export const TOKEN_USD = 0.001;
+export const tokens = (usd: number) => Math.max(0, Math.round(usd / TOKEN_USD));
+export const tokenLabel = (usd: number) => {
+  const n = tokens(usd);
+  return `${n} ${n === 1 ? "token" : "tokens"}`;
+};
 export const nice = (id: string) => {
   const t = id.replace(/_/g, " ");
   return t.charAt(0).toUpperCase() + t.slice(1);

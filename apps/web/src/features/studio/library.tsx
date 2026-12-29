@@ -4,7 +4,7 @@ import { useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, ArrowUp, Clapperboard, FolderOpen, ImageIcon, MessageSquare, Plus, ScanSearch, Scissors, Sparkles, Trash2, Upload, Video, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUp, Clapperboard, Crown, FolderOpen, ImageIcon, LayoutDashboard, MessageSquare, Plus, ScanSearch, Scissors, Settings, Sparkles, Trash2, TrendingUp, Upload, Video, type LucideIcon } from "lucide-react";
 import { StudioShell } from "@/components/studio/studio-shell";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -129,17 +129,31 @@ export function Library({ start }: { start?: string }) {
 
   return (
     <StudioShell title="Studio" bare>
-      <div className="st">
-        <section className="mx-auto max-w-3xl pb-12 pt-6 text-center sm:pt-12">
+      <div className="st st-home">
+        <nav className="st-home-rail" aria-label="Studio">
+          <p className="st-eyebrow px-2 pb-2">Studio</p>
+          {actions.map((a) => (
+            <button key={a.label} type="button" onClick={a.run} disabled={off && a.label !== "Open project"}>
+              <a.icon className="h-4 w-4" /> {a.label}
+            </button>
+          ))}
+          <div className="mt-4 border-t border-[var(--st-line)] pt-3">
+            {([["/dashboard", "Home", LayoutDashboard], ["/trends", "Trends", TrendingUp], ["/subscriptions", "Plans", Crown], ["/settings", "Settings", Settings]] as const).map(([href, label, Icon]) => (
+              <Link key={href} href={href}><Icon className="h-4 w-4" /> {label}</Link>
+            ))}
+          </div>
+        </nav>
+        <div className="min-w-0 flex-1">
+        <section className="mx-auto max-w-3xl pb-12 pt-2 text-left sm:pt-8">
           <p className="st-eyebrow st-rise">Swappy Studio</p>
-          <h1 className="st-rise mt-4 font-display text-[clamp(2.2rem,5vw,3.8rem)] font-medium leading-[1.02] tracking-[-0.035em]" style={d(60)}>
+          <h1 className="st-rise mt-4 max-w-xl font-display text-[clamp(2.4rem,6vw,4.4rem)] font-medium leading-[0.96] tracking-[-0.04em]" style={d(60)}>
             Make something worth watching.
           </h1>
-          <p className="st-rise mx-auto mt-4 max-w-md text-[15px] leading-relaxed text-[var(--st-mute)]" style={d(120)}>
+          <p className="st-rise mt-4 max-w-md text-[15px] leading-relaxed text-[var(--st-mute)]" style={d(120)}>
             Describe an idea or bring your own footage. Edit, refine and publish from one place.
           </p>
           <form
-            className="st-glass st-rise mx-auto mt-8 flex max-w-2xl items-end gap-2 rounded-[22px] p-2 text-left"
+            className="st-glass st-rise mt-8 flex max-w-2xl items-end gap-2 rounded-[22px] p-2 text-left"
             style={d(180)}
             onSubmit={(e) => {
               e.preventDefault();
@@ -165,7 +179,12 @@ export function Library({ start }: { start?: string }) {
               {busy !== "plan" && <ArrowUp className="h-4 w-4" />}
             </Btn>
           </form>
-          <div className="st-rise mx-auto mt-6 flex max-w-2xl flex-wrap justify-center gap-2" style={d(240)}>
+          <div className="mt-5 flex flex-wrap gap-2 lg:hidden">
+            {([["/dashboard", "Home"], ["/trends", "Trends"], ["/subscriptions", "Plans"], ["/settings", "Settings"]] as const).map(([href, label]) => (
+              <Link key={href} href={href} className="st-chip">{label}</Link>
+            ))}
+          </div>
+          <div className="st-rise mt-6 flex flex-wrap gap-2 lg:hidden" style={d(240)}>
             {actions.map((a) => (
               <Btn key={a.label} onClick={a.run} loading={!!a.key && busy === a.key} disabled={off && a.label !== "Open project"}>
                 {!(a.key && busy === a.key) && <a.icon className="h-3.5 w-3.5 text-[var(--st-accent)]" />} {a.label}
@@ -315,6 +334,7 @@ export function Library({ start }: { start?: string }) {
             </div>
           </Modal>
         )}
+        </div>
       </div>
     </StudioShell>
   );

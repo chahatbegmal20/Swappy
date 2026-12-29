@@ -13,7 +13,7 @@ from apps.api.core.config import settings
 from apps.api.core.security import get_current_user
 from apps.api.models.database import User, utcnow
 from apps.api.services import subscription_service
-from apps.api.studio import agent, analysis, clips, create, ffmpeg, generate, jobs, llm, looks, music, patches, policy, projects, sound, store, text
+from apps.api.studio import agent, analysis, budget, clips, create, ffmpeg, generate, jobs, llm, looks, music, patches, policy, projects, sound, store, text
 from apps.api.studio.config import studio_settings
 from apps.api.studio.documents import StudioAIOperation, StudioAnalysis, StudioAsset, StudioGeneration, StudioJob, StudioProject, StudioVersion
 from apps.api.studio.ffmpeg import MediaError
@@ -192,6 +192,7 @@ async def capabilities(user: User = Depends(get_current_user)) -> dict[str, Any]
         "max_upload_mb": studio_settings.STUDIO_MAX_UPLOAD_MB,
         "ai": await ai_router.describe(user),
         "music_discovery": studio_settings.STUDIO_MUSIC_DISCOVERY,
+        "tokens_left": int(max(0, (await budget.remaining(str(user.id))) / 0.001)) if studio_settings.STUDIO_USER_DAILY_CAP_USD else None,
         "platforms": [{"id": k, "label": v["label"], "aspects": v["aspects"], "max_seconds": v["max"], "notes": v["notes"]}
                       for k, v in analysis.PLATFORMS.items() if k],
         "publishing": {"connected": [], "note": "Direct publishing isn't connected yet. Export the file and copy the prepared post details."},

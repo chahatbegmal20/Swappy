@@ -4,10 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import {
-  BarChart3,
-  TrendingUp,
   Clapperboard,
-  Crown,
   LogOut,
   User,
   Menu,
@@ -18,11 +15,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const appLinks = [
-  { href: "/dashboard", label: "Home", icon: BarChart3 },
   { href: "/studio", label: "Studio", icon: Clapperboard },
-  { href: "/trends", label: "Trends", icon: TrendingUp },
-  { href: "/subscriptions", label: "Plans", icon: Crown },
-  { href: "/settings", label: "Settings", icon: User },
 ];
 
 const marketingLinks = [

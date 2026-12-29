@@ -7,7 +7,7 @@ import { studio } from "./client";
 import { useEditor } from "./editor-context";
 import { MOTIONS, Thumb, usable } from "./tools";
 import { isActive, type CreateRequest, type Mode } from "./types";
-import { Bar, Btn, Chips, Group, money, opts, Pick, Switch, Text } from "./ui";
+import { Bar, Btn, Chips, Group, opts, Pick, Switch, Text, tokenLabel } from "./ui";
 
 const KINDS: { id: CreateRequest["kind"]; label: string; hint: string }[] = [
   { id: "text_to_video", label: "Video", hint: "One shot from a description" },
@@ -77,7 +77,7 @@ export function CreateTool() {
             <Bar value={job.progress} label={job.stage || "Generating"} />
           ) : (
             <Btn tone="primary" className="w-full" onClick={() => openDialog("generate")}>
-              Review {state.quote.lines.length} {state.quote.lines.length === 1 ? "shot" : "shots"} · {money(state.quote.total_usd)}
+              Review {state.quote.lines.length} {state.quote.lines.length === 1 ? "shot" : "shots"} · {tokenLabel(state.quote.total_usd)}
             </Btn>
           )}
         </Group>
@@ -170,7 +170,7 @@ export function CreateTool() {
 
         {replaces && <p className="text-[11.5px] text-[var(--st-accent)]">This replaces the current edit. You can undo it.</p>}
         <Btn tone="primary" className="w-full" loading={api.busy === "Planning"} disabled={r.prompt.trim().length < 3 || (!!needs && !refs.length) || unconsented.length > 0 || !!api.busy} onClick={submit}>
-          {api.busy !== "Planning" && <Sparkles className="h-3.5 w-3.5" />} Plan and see cost
+          {api.busy !== "Planning" && <Sparkles className="h-3.5 w-3.5" />} Plan and see tokens
         </Btn>
         {route && (
           <p className="text-[11.5px] leading-snug text-[var(--st-mute)]">
@@ -210,7 +210,7 @@ export function QuoteBody() {
                 <p className={cn("text-xs", l.problem ? "text-[#e0a0a0]" : "text-[var(--st-mute)]")}>{l.problem || [l.model, l.seconds ? `${l.seconds} s` : "", l.resolution].filter(Boolean).join(" · ")}</p>
                 {l.model_id && <p className="text-[10.5px] text-[var(--st-mute)]">{l.model_id}</p>}
               </div>
-              {!l.problem && <span className="st-mono">{money(l.usd)}</span>}
+              {!l.problem && <span className="st-mono">{tokenLabel(l.usd)}</span>}
             </li>
           ))}
         </ul>
@@ -223,16 +223,16 @@ export function QuoteBody() {
           onChange={(mode) => api.run("Saving", () => studio.change(id, { mode: mode as Mode }))}
         />
         {(q.draft_available || q.draft) && (
-          <Switch label="Draft quality (360p) to save cost" checked={q.draft} onChange={(draft_generation) => api.run("Saving", () => studio.change(id, { metadata: { ...state.project.metadata, draft_generation } }))} />
+          <Switch label="Draft quality (360p) to use fewer tokens" checked={q.draft} onChange={(draft_generation) => api.run("Saving", () => studio.change(id, { metadata: { ...state.project.metadata, draft_generation } }))} />
         )}
         <div className="flex justify-between text-sm">
-          <span className="text-[var(--st-mute)]">Most it can cost</span>
-          <span className="st-mono font-semibold">{money(q.total_usd)}</span>
+          <span className="text-[var(--st-mute)]">Most it can use</span>
+          <span className="st-mono font-semibold">{tokenLabel(q.total_usd)}</span>
         </div>
-        {q.remaining_usd !== null && <p className={cn("text-xs", over ? "text-[#e0a0a0]" : "text-[var(--st-mute)]")}>{money(q.remaining_usd)} left in your AI budget today.{over ? " Shorten shots or use draft quality." : ""}</p>}
+        {q.remaining_usd !== null && <p className={cn("text-xs", over ? "text-[#e0a0a0]" : "text-[var(--st-mute)]")}>{tokenLabel(q.remaining_usd)} left today.{over ? " Shorten shots or use draft quality." : ""}</p>}
         {possible.length ? (
           <Btn tone="primary" size="lg" className="w-full" disabled={over || !!api.busy} onClick={() => api.run("Starting", () => studio.generate(id, q.total_usd))}>
-            {q.simulated ? "Make placeholders" : `Approve ${money(q.total_usd)} and generate`}
+            {q.simulated ? "Make placeholders" : `Use ${tokenLabel(q.total_usd)} and generate`}
           </Btn>
         ) : (
           <Btn className="w-full" onClick={() => { openDialog(null); openTool("media"); }}>

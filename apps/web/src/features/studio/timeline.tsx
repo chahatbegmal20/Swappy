@@ -59,6 +59,8 @@ export function Timeline({
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<number | null>(null);
   const trimming = useRef(false);
+  const reorder = useRef<{ id: string; x: number; moved: boolean } | null>(null);
+  const skipClick = useRef(false);
   const [trim, setTrim] = useState<{ id: string; delta: number; side: "l" | "r" } | null>(null);
 
   useEffect(() => {
@@ -191,10 +193,10 @@ export function Timeline({
       <div
         className="absolute inset-0"
         onDragOver={(e) => {
-          if (!drag && !e.dataTransfer.types.includes(ASSET_DRAG)) return;
+          if (!e.dataTransfer.types.includes(ASSET_DRAG)) return;
           e.preventDefault();
-          const at = timeAt(e.clientX);
-          setOver(sceneAt(state, at));
+          const i = sceneAt(state, timeAt(e.clientX));
+          setOver((cur) => (cur === i ? cur : i));
         }}
         onDragLeave={() => setOver(null)}
         onDrop={(e) => {
@@ -205,10 +207,7 @@ export function Timeline({
           if (asset) {
             const l = state.layout[i];
             onDropAsset(asset, l && at > l.start + l.seconds / 2 ? i + 1 : i);
-          } else if (drag && state.layout[i] && state.layout[i].scene_id !== drag) {
-            void api.edit({ op: "move_scene", scene_id: drag, to_index: i });
           }
-          setDrag(null);
           setOver(null);
         }}
       >
@@ -228,17 +227,45 @@ export function Timeline({
               aria-label={`Clip ${i + 1}: ${s.title}, ${s.duration.toFixed(1)} seconds`}
               className={cn("st-clip", over === i && drag !== s.id && "ring-2 ring-white/50")}
               style={{ left: start * pps, width: Math.max(6, len * pps - 2), background: a ? "var(--st-video)" : "repeating-linear-gradient(135deg,#1c1c1f 0 8px,#232328 8px 16px)" }}
-              draggable={!trim}
-              onDragStart={(e) => {
-                if (trimming.current) return e.preventDefault();
-                e.dataTransfer.setData("text/plain", s.id);
-                setDrag(s.id);
+              onPointerDown={(e) => {
+                if (e.button !== 0 || trimming.current || (e.target as HTMLElement).closest(".st-handle")) return;
+                reorder.current = { id: s.id, x: e.clientX, moved: false };
+                e.currentTarget.setPointerCapture(e.pointerId);
               }}
-              onDragEnd={() => {
+              onPointerMove={(e) => {
+                const hold = reorder.current;
+                if (!hold || hold.id !== s.id) return;
+                if (!hold.moved && Math.abs(e.clientX - hold.x) < 6) return;
+                hold.moved = true;
+                setDrag(hold.id);
+                const box = scroller.current?.getBoundingClientRect();
+                if (box && scroller.current) {
+                  if (e.clientX > box.right - 28) scroller.current.scrollLeft += 14;
+                  else if (e.clientX < box.left + 28) scroller.current.scrollLeft -= 14;
+                }
+                const i = sceneAt(state, timeAt(e.clientX));
+                setOver((cur) => (cur === i ? cur : i));
+              }}
+              onPointerUp={(e) => {
+                const hold = reorder.current;
+                reorder.current = null;
+                if (!hold?.moved) return;
+                skipClick.current = true;
+                const i = sceneAt(state, timeAt(e.clientX));
+                if (state.layout[i] && state.layout[i].scene_id !== hold.id) void api.edit({ op: "move_scene", scene_id: hold.id, to_index: i });
+                setDrag(null);
+                setOver(null);
+              }}
+              onPointerCancel={() => {
+                reorder.current = null;
                 setDrag(null);
                 setOver(null);
               }}
               onClick={(e) => {
+                if (skipClick.current) {
+                  skipClick.current = false;
+                  return;
+                }
                 onSelect({ kind: "scene", id: s.id });
                 play.seek(video ? timeAt(e.clientX) : l.start);
               }}
@@ -294,7 +321,7 @@ export function Timeline({
   }
 
   return (
-    <section aria-label="Timeline" className="border-t border-[var(--st-line)] bg-[var(--st-panel)]">
+    <section aria-label="Timeline" className="flex h-[calc(100%-8px)] flex-col border-t border-[var(--st-line)] bg-[var(--st-panel)]">
       <div className="flex h-10 items-center gap-1 px-2">
         {video && (
           <Btn size="sm" tone="ghost" disabled={!split || !!api.busy} onClick={() => split && api.edit({ op: "split_scene", ...split })} title="Split at the playhead (S)">
@@ -307,7 +334,7 @@ export function Timeline({
         <Btn size="sm" tone="ghost" disabled={!canRemove || !!api.busy} onClick={() => { removeSelection(state, api, selection); onSelect(null); }} title="Delete (Del)">
           <Trash2 className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Delete</span>
         </Btn>
-        <span className="ml-auto hidden text-[11px] text-[var(--st-mute)] md:block">Drag clips to reorder · drag edges to trim</span>
+        <span className="ml-auto hidden text-[11px] text-[var(--st-mute)] md:block">Drag a clip to move it · drag an edge to trim</span>
         <div className="ml-auto flex items-center gap-1 md:ml-3">
           <Btn icon size="sm" tone="ghost" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z / 1.5))}>
             <ZoomOut className="h-3.5 w-3.5" />
@@ -318,7 +345,7 @@ export function Timeline({
           </Btn>
         </div>
       </div>
-      <div className="st-scroll flex max-h-[34vh] overflow-y-auto border-t border-[var(--st-line)]">
+      <div className="st-scroll flex min-h-0 flex-1 overflow-y-auto border-t border-[var(--st-line)]">
         <div className="w-10 shrink-0 border-r border-[var(--st-line)] sm:w-24">
           <div className="h-6" />
           {rows.map((r) => (

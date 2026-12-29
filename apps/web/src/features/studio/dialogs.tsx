@@ -9,7 +9,7 @@ import { QuoteBody } from "./create-tool";
 import { useEditor, type DialogId } from "./editor-context";
 import { pickRenders } from "./stage";
 import { isActive, type Asset, type Metadata, type Mode } from "./types";
-import { Bar, Btn, Group, Modal, money, nice, Pick, Text, when } from "./ui";
+import { Bar, Btn, Group, Modal, nice, Pick, Text, tokenLabel, when } from "./ui";
 
 export function Dialogs({ open }: { open: DialogId }) {
   const { openDialog, api } = useEditor();
@@ -260,7 +260,7 @@ function ModelsBody() {
             </div>
             <p className="mt-1 text-[var(--st-soft)]">{o.model_label || o.actual_model || o.resolved_model || o.requested_model} {o.provider_label && `· ${o.provider_label}`}</p>
             <p className="st-mono text-[11px] text-[var(--st-mute)]">
-              {[o.actual_model, o.duration_ms ? `${(o.duration_ms / 1000).toFixed(1)} s` : "", o.input_tokens + o.output_tokens ? `${o.input_tokens + o.output_tokens} tokens` : "", o.cost_usd ? money(o.cost_usd) : "", when(o.created_at)].filter(Boolean).join(" · ")}
+              {[o.actual_model, o.duration_ms ? `${(o.duration_ms / 1000).toFixed(1)} s` : "", o.input_tokens + o.output_tokens ? `${o.input_tokens + o.output_tokens} tokens` : "", o.cost_usd ? tokenLabel(o.cost_usd) : "", when(o.created_at)].filter(Boolean).join(" · ")}
             </p>
             {o.requested_model && o.resolved_model && o.requested_model !== o.resolved_model && <p className="text-[11px] text-[var(--st-mute)]">Requested {o.requested_model}</p>}
             {o.fallback_reason && <p className="mt-1 text-[11px] text-[var(--st-accent)]">{o.fallback_reason}</p>}
@@ -305,7 +305,7 @@ export function History() {
         <Group title="Generations">
           {state.generations.map((g) => (
             <div key={g.id} className="text-xs">
-              <p className="flex justify-between gap-2"><span>{nice(g.task)}</span><span className="st-mono">{money(g.cost_usd)}</span></p>
+              <p className="flex justify-between gap-2"><span>{nice(g.task)}</span><span className="st-mono">{tokenLabel(g.cost_usd)}</span></p>
               <p className="text-[11px] text-[var(--st-mute)]">{g.model} · {nice(g.state)} · {when(g.created_at)}</p>
               {g.error && <p className="text-[11px] text-[#e0a0a0]">{g.error}</p>}
             </div>

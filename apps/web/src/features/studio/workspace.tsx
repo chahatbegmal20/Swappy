@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -86,6 +86,31 @@ function Loaded({ api, state }: { api: StudioApi; state: StudioState }) {
   const [mode, setMode] = useState<"live" | "render">("live");
   const [live, setLive] = useState<Partial<Levels>>({});
   const [held, setHeld] = useState<Partial<Levels>>({});
+  const [layout, setLayout] = useState(() => {
+    const fallback = { drawer: 300, side: 340, timeline: 240, sideOpen: true };
+    if (typeof window === "undefined") return fallback;
+    try {
+      return { ...fallback, ...JSON.parse(localStorage.getItem("swappy_studio_layout") || "null") };
+    } catch {
+      return fallback;
+    }
+  });
+  useEffect(() => { localStorage.setItem("swappy_studio_layout", JSON.stringify(layout)); }, [layout]);
+  function resize(part: "drawer" | "side" | "timeline", start: number, axis: "x" | "y", invert = false) {
+    return (e: ReactPointerEvent) => {
+      e.preventDefault();
+      const origin = axis === "x" ? e.clientX : e.clientY;
+      const move = (m: PointerEvent) => {
+        const delta = ((axis === "x" ? m.clientX : m.clientY) - origin) * (invert ? -1 : 1);
+        const next = Math.round(start + delta);
+        const limits = part === "timeline" ? [120, 460] : part === "drawer" ? [220, 480] : [260, 560];
+        setLayout((cur) => ({ ...cur, [part]: Math.min(limits[1], Math.max(limits[0], next)) }));
+      };
+      const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+    };
+  }
   const picker = useRef<HTMLInputElement>(null);
   const [carried, setCarried] = useState(() => (typeof window === "undefined" ? "" : sessionStorage.getItem(`swappy_error_${id}`) ?? ""));
   useEffect(() => sessionStorage.removeItem(`swappy_error_${id}`), [id]);
@@ -224,7 +249,7 @@ function Loaded({ api, state }: { api: StudioApi; state: StudioState }) {
 
   return (
     <EditorProvider value={editor}>
-      <div className="st st-work" data-pane={pane}>
+      <div className="st st-work" data-pane={pane} style={{ "--st-drawer": `${tool ? layout.drawer : 0}px`, "--st-side": `${layout.sideOpen ? layout.side : 0}px`, "--st-timeline": `${layout.timeline}px` } as CSSProperties}>
         <header className="flex min-w-0 items-center gap-1.5 border-b border-[var(--st-line)] bg-[var(--st-panel)] px-2 sm:px-3">
           <Link href="/studio" aria-label="All projects" className="st-btn st-btn--ghost st-icon"><ArrowLeft className="h-4 w-4" /></Link>
           <Clapperboard className="hidden h-4 w-4 text-[var(--st-accent)] sm:block" aria-hidden />
@@ -253,6 +278,7 @@ function Loaded({ api, state }: { api: StudioApi; state: StudioState }) {
             </select>
             <ChevronDown className="pointer-events-none absolute left-2 top-2 h-4 w-4 text-[var(--st-mute)]" />
           </label>
+          {caps?.tokens_left != null && <span className="st-mono hidden text-xs text-[var(--st-mute)] lg:inline">{caps.tokens_left} tokens left today</span>}
           <span role="status" className="hidden items-center gap-1.5 text-xs text-[var(--st-mute)] md:flex">
             {api.busy ? <><Loader2 className="h-3 w-3 animate-spin" /> {api.busy}…</> : <><Check className="h-3 w-3" /> Saved</>}
           </span>
@@ -276,6 +302,7 @@ function Loaded({ api, state }: { api: StudioApi; state: StudioState }) {
             </Btn>
             <Btn disabled={!timeline} onClick={() => editor.openDialog("export")} aria-label="Export"><Download className="h-3.5 w-3.5" /><span className="hidden sm:inline">Export</span></Btn>
             <Btn tone="primary" disabled={!timeline} onClick={() => editor.openDialog("publish")} aria-label="Publish"><Send className="h-3.5 w-3.5" /><span className="hidden sm:inline">Publish</span></Btn>
+            <Btn className="max-lg:!hidden" aria-pressed={layout.sideOpen} onClick={() => setLayout((cur) => ({ ...cur, sideOpen: !cur.sideOpen }))}>{layout.sideOpen ? "Hide panel" : "Show panel"}</Btn>
           </div>
         </header>
 
@@ -287,6 +314,11 @@ function Loaded({ api, state }: { api: StudioApi; state: StudioState }) {
                 {t.label}
               </button>
             ))}
+            <div className="mt-auto flex flex-col gap-1 border-t border-[var(--st-line)] pt-2">
+              {([["/dashboard", "Home"], ["/trends", "Trends"], ["/subscriptions", "Plans"], ["/settings", "Settings"]] as const).map(([href, label]) => (
+                <Link key={href} href={href} className="rounded-lg px-1 py-1.5 text-center text-[10.5px] text-[var(--st-mute)] hover:bg-[var(--st-raise)] hover:text-[var(--st-ink)]">{label}</Link>
+              ))}
+            </div>
           </nav>
           {current && Body ? (
             <aside className="st-drawer" aria-label={current.title}>
@@ -297,6 +329,7 @@ function Loaded({ api, state }: { api: StudioApi; state: StudioState }) {
               <div key={`${current.id}-${current.id === "create" ? seed.n : 0}`} className="st-panel-in st-scroll min-h-0 flex-1 overflow-y-auto">
                 <Body />
               </div>
+              <button type="button" aria-label="Resize tools panel" className="st-split st-split--drawer" onPointerDown={resize("drawer", layout.drawer, "x")} />
             </aside>
           ) : (
             <div />
@@ -329,7 +362,8 @@ function Loaded({ api, state }: { api: StudioApi; state: StudioState }) {
             </div>
           </div>
 
-          <aside className="st-side" data-wide={side === "insights"} aria-label="Assistant and details">
+          <aside className="st-side" data-wide={side === "insights"} data-closed={!layout.sideOpen} aria-label="Assistant and details">
+            <button type="button" aria-label="Resize side panel" className="st-split st-split--side" onPointerDown={resize("side", layout.side, "x", true)} />
             <div role="tablist" aria-label="Side panel" className="flex h-11 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-[var(--st-line)] px-2">
               {SIDES.map((s) => (
                 <button key={s.id} type="button" role="tab" aria-selected={side === s.id} onClick={() => setSide(s.id)} className={cn("h-7 shrink-0 rounded-full px-2.5 text-xs font-medium transition-colors", side === s.id ? "bg-[var(--st-hover)] text-[var(--st-ink)]" : "text-[var(--st-mute)] hover:text-[var(--st-ink)]")}>
@@ -348,7 +382,8 @@ function Loaded({ api, state }: { api: StudioApi; state: StudioState }) {
 
         <div>
           {timeline && timeline.scenes.length > 0 && state.total_seconds > 0 && (
-            <div className={cn(pane !== "stage" && "max-lg:hidden")}>
+            <div className={cn(pane !== "stage" && "max-lg:hidden")} style={{ height: layout.timeline }}>
+              <button type="button" aria-label="Resize timeline" className="st-split st-split--timeline" onPointerDown={resize("timeline", layout.timeline, "y", true)} />
               <Timeline state={state} api={api} play={play} selection={selection} onSelect={select} onDropAsset={(asset_id, index) => api.edit({ op: "add_scene", asset_id, index })} />
             </div>
           )}
