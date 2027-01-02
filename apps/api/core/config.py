@@ -70,15 +70,15 @@ class Settings(BaseSettings):
     TIKTOK_CLIENT_KEY: str = ""
     TIKTOK_CLIENT_SECRET: str = ""
 
-    # Stripe. The secret key and webhook secret stay on the API. The Platinum
-    # payment link is the public checkout the creator already published.
+    # Stripe. The secret key and webhook secret stay on the API. The Silver,
+    # Platinum, Radiant, Business, and Business Plus payment links are the public checkouts already published.
     STRIPE_SECRET_KEY: str = ""
     STRIPE_WEBHOOK_SECRET: str = ""
-    STRIPE_PAYMENT_LINK_SILVER: str = ""
+    STRIPE_PAYMENT_LINK_SILVER: str = "https://buy.stripe.com/4gM9ASblc7vM3Ul4WRcZa01"
     STRIPE_PAYMENT_LINK_PLATINUM: str = "https://buy.stripe.com/cNidR82OG4jA4Yp893cZa00"
-    STRIPE_PAYMENT_LINK_RADIANT: str = ""
-    STRIPE_PAYMENT_LINK_BUSINESS: str = ""
-    STRIPE_PAYMENT_LINK_BUSINESS_PLUS: str = ""
+    STRIPE_PAYMENT_LINK_RADIANT: str = "https://buy.stripe.com/fZu28qblcbM2fD360VcZa02"
+    STRIPE_PAYMENT_LINK_BUSINESS: str = "https://buy.stripe.com/bJecN4fBs17o76xgFzcZa03"
+    STRIPE_PAYMENT_LINK_BUSINESS_PLUS: str = "https://buy.stripe.com/4gM9AS1KC4jAduVexrcZa04"
 
     # Studio Agents — one shared Groq key (free tier). Users do not paste keys.
     GROQ_API_KEY: str = ""
