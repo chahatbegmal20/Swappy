@@ -326,10 +326,8 @@ function Loaded({ api, state }: { api: StudioApi; state: StudioState }) {
                 {t.label}
               </button>
             ))}
-            <div className="mt-auto flex flex-col gap-1 border-t border-[var(--st-line)] pt-2">
-              {([["/dashboard", "Home"], ["/trends", "Trends"], ["/subscriptions", "Plans"], ["/settings", "Settings"]] as const).map(([href, label]) => (
-                <Link key={href} href={href} className="rounded-lg px-1 py-1.5 text-center text-[10.5px] text-[var(--st-mute)] hover:bg-[var(--st-raise)] hover:text-[var(--st-ink)]">{label}</Link>
-              ))}
+            <div className="mt-auto border-t border-[var(--st-line)] pt-2">
+              <Link href="/trends" className="block rounded-lg px-1 py-1.5 text-center text-[10.5px] text-[var(--st-mute)] hover:bg-[var(--st-raise)] hover:text-[var(--st-ink)]">Trends</Link>
             </div>
           </nav>
           {current && Body ? (

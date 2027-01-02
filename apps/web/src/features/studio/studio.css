@@ -395,8 +395,8 @@ select.st-input option {
 .st-work {
   display: grid;
   grid-template-rows: 52px minmax(0, 1fr) auto;
-  height: 100vh;
-  height: 100dvh;
+  height: calc(100vh - 4rem);
+  height: calc(100dvh - 4rem);
   overflow: hidden;
   background: var(--st-bg);
 }

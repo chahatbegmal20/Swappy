@@ -5,7 +5,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   Clapperboard,
+  Crown,
+  Home,
   LogOut,
+  Settings,
   User,
   Menu,
   X,
@@ -15,10 +18,14 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const appLinks = [
+  { href: "/dashboard", label: "Home", icon: Home },
   { href: "/studio", label: "Studio", icon: Clapperboard },
+  { href: "/subscriptions", label: "Plans", icon: Crown },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 const marketingLinks = [
+  { href: "/", label: "Home" },
   { href: "/#how-it-works", label: "How it works" },
   { href: "/#try-score", label: "Try a score" },
   { href: "/#experience", label: "Tools" },
@@ -41,8 +48,8 @@ export function Navbar() {
     router.push("/auth/login");
   }
 
-  // An open Studio project has its own top bar and uses the whole window.
-  if (pathname.startsWith("/studio/")) return null;
+  const linkActive = (href: string) =>
+    href === "/studio" ? pathname === "/studio" || pathname.startsWith("/studio/") : pathname === href;
 
   return (
     <header
@@ -65,7 +72,7 @@ export function Navbar() {
                 href={href}
                 className={cn(
                   "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                  pathname === href
+                  linkActive(href)
                     ? "bg-surface-raised text-pearl"
                     : "text-muted-atelier hover:bg-surface-raised/60 hover:text-pearl",
                 )}
@@ -148,7 +155,7 @@ export function Navbar() {
                   onClick={() => setMobileOpen(false)}
                   className={cn(
                     "flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                    pathname === href
+                    linkActive(href)
                       ? "bg-surface-raised text-pearl"
                       : "text-muted-atelier hover:bg-surface-raised/60 hover:text-pearl",
                   )}

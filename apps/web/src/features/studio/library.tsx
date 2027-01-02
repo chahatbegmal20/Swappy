@@ -4,7 +4,7 @@ import { useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, ArrowUp, Clapperboard, Crown, FolderOpen, ImageIcon, LayoutDashboard, MessageSquare, Plus, ScanSearch, Scissors, Settings, Sparkles, Trash2, TrendingUp, Upload, Video, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUp, Clapperboard, FolderOpen, ImageIcon, MessageSquare, Plus, ScanSearch, Scissors, Sparkles, Trash2, TrendingUp, Upload, Video, type LucideIcon } from "lucide-react";
 import { StudioShell } from "@/components/studio/studio-shell";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -138,9 +138,7 @@ export function Library({ start }: { start?: string }) {
             </button>
           ))}
           <div className="mt-4 border-t border-[var(--st-line)] pt-3">
-            {([["/dashboard", "Home", LayoutDashboard], ["/trends", "Trends", TrendingUp], ["/subscriptions", "Plans", Crown], ["/settings", "Settings", Settings]] as const).map(([href, label, Icon]) => (
-              <Link key={href} href={href}><Icon className="h-4 w-4" /> {label}</Link>
-            ))}
+            <Link href="/trends"><TrendingUp className="h-4 w-4" /> Trends</Link>
           </div>
         </nav>
         <div className="min-w-0 flex-1">
@@ -180,9 +178,7 @@ export function Library({ start }: { start?: string }) {
             </Btn>
           </form>
           <div className="mt-5 flex flex-wrap gap-2 lg:hidden">
-            {([["/dashboard", "Home"], ["/trends", "Trends"], ["/subscriptions", "Plans"], ["/settings", "Settings"]] as const).map(([href, label]) => (
-              <Link key={href} href={href} className="st-chip">{label}</Link>
-            ))}
+            <Link href="/trends" className="st-chip">Trends</Link>
           </div>
           <div className="st-rise mt-6 flex flex-wrap gap-2 lg:hidden" style={d(240)}>
             {actions.map((a) => (
