@@ -35,7 +35,9 @@ class User(Document):
     avatar_url: Optional[str] = None
     # Subscriptions: 2 free AI prompts at signup, refreshed every 28 days.
     subscription_plan: str = "free"
-    subscription_country: str = "US"
+    subscription_country: str = "AU"
+    stripe_customer_id: Optional[str] = None
+    stripe_subscription_id: Optional[str] = None
     agent_trial_uses: int = 0
     agent_trial_month: str = ""
     agent_trial_started_at: Optional[datetime] = None

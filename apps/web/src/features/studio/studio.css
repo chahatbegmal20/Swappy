@@ -1,3 +1,47 @@
+/* Studio home. Actions live in the side rail; the page stays quiet around the work. */
+.st-home {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 36px;
+  align-items: start;
+}
+.st-home-rail {
+  position: sticky;
+  top: 88px;
+  display: flex;
+  max-height: calc(100dvh - 108px);
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+}
+.st-home-rail button,
+.st-home-rail a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 12px;
+  padding: 9px 10px;
+  font-size: 13px;
+  color: var(--st-soft);
+  text-align: left;
+}
+.st-home-rail button:hover,
+.st-home-rail a:hover {
+  background: var(--st-raise);
+  color: var(--st-ink);
+}
+.st-home-rail button:disabled {
+  opacity: 0.45;
+}
+@media (max-width: 1023px) {
+  .st-home {
+    display: block;
+  }
+  .st-home-rail {
+    display: none;
+  }
+}
+
 /* Studio workspace system. One material, one accent, shared motion. */
 .st {
   --st-bg: var(--canvas);
@@ -358,7 +402,7 @@ select.st-input option {
 }
 .st-body {
   display: grid;
-  grid-template-columns: 68px auto minmax(0, 1fr) auto;
+  grid-template-columns: 76px var(--st-drawer, 300px) minmax(0, 1fr) var(--st-side, 340px);
   min-height: 0;
 }
 .st-rail {
@@ -396,7 +440,9 @@ select.st-input option {
   color: var(--st-accent);
 }
 .st-drawer {
-  width: 300px;
+  position: relative;
+  width: auto;
+  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -404,16 +450,45 @@ select.st-input option {
   background: var(--st-panel);
 }
 .st-side {
-  width: 340px;
+  position: relative;
+  width: auto;
+  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
   border-left: 1px solid var(--st-line);
   background: var(--st-panel);
-  transition: width 320ms var(--st-sheet);
 }
-.st-side[data-wide="true"] {
-  width: min(520px, 40vw);
+.st-side[data-closed="true"] {
+  display: none;
+}
+.st-split {
+  position: absolute;
+  z-index: 5;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  touch-action: none;
+}
+.st-split--drawer,
+.st-split--side {
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: col-resize;
+}
+.st-split--drawer { right: -4px; }
+.st-split--side { left: -4px; }
+.st-split--timeline {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 8px;
+  cursor: row-resize;
+}
+.st-split:hover,
+.st-split:focus-visible {
+  background: var(--st-accent-wash);
 }
 .st-mobilebar {
   display: none;
@@ -456,14 +531,6 @@ select.st-input option {
   opacity: 1;
 }
 
-@media (max-width: 1279px) {
-  .st-drawer {
-    width: 268px;
-  }
-  .st-side {
-    width: 300px;
-  }
-}
 @media (max-width: 1023px) {
   .st-work {
     grid-template-rows: 52px minmax(0, 1fr) auto 56px;
@@ -483,6 +550,12 @@ select.st-input option {
     width: auto;
     z-index: 20;
     border: 0;
+  }
+  .st-side[data-closed="true"] {
+    display: flex;
+  }
+  .st-split {
+    display: none;
   }
   .st-work[data-pane="stage"] .st-drawer,
   .st-work[data-pane="stage"] .st-side,

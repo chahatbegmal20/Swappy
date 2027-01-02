@@ -96,7 +96,7 @@ export interface Job {
   stage: string;
   progress: number;
   error: string;
-  params: { quality?: "preview" | "final" };
+  params: { quality?: "preview" | "final"; counts_as_video?: boolean };
   result: {
     asset_ids?: string[];
     report?: { checks: Check[]; prediction_note: string };
@@ -181,6 +181,7 @@ export interface Capabilities {
   max_upload_mb: number;
   ai: AIOptions;
   music_discovery: boolean;
+  tokens_left: number | null;
   platforms: { id: string; label: string; aspects: string[]; max_seconds: number; notes: string }[];
   publishing: { connected: string[]; note: string };
 }
@@ -329,6 +330,7 @@ export interface MusicTrack {
   preview_url: string;
   source_url: string;
   source: string;
+  credit?: boolean;
 }
 
 export interface CreateRequest {

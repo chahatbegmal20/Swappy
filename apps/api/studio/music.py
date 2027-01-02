@@ -1,4 +1,4 @@
-"""Licensed music discovery through Openverse. Only CC0 and public-domain tracks."""
+"""Licensed song discovery through Openverse. Tracks must allow reuse, with credit when the licence asks for it."""
 from __future__ import annotations
 
 import re
@@ -19,8 +19,9 @@ from apps.api.studio.ffmpeg import MediaError
 from apps.api.studio.providers.base import ProviderError, download
 
 API = "https://api.openverse.org/v1/audio/"
-LICENCES = {"cc0", "pdm"}
-HOSTS = ("cdn.freesound.org", "upload.wikimedia.org", "jamendo.com", "ccmixter.org")
+# Spotify and other commercial catalogues cannot be copied into a creator's video.
+LICENCES = {"cc0", "pdm", "by", "by-sa"}
+HOSTS = ("cdn.freesound.org", "upload.wikimedia.org", "jamendo.com", "ccmixter.org", "archive.org")
 _cache: dict[str, tuple[float, list[dict[str, Any]]]] = {}
 
 
@@ -32,12 +33,14 @@ def _host_ok(url: str) -> bool:
 
 def _track(row: dict[str, Any]) -> dict[str, Any] | None:
     seconds = (row.get("duration") or 0) / 1000
-    if row.get("license") not in LICENCES or not _host_ok(row.get("url", "")) or not 8 <= seconds <= 900:
+    licence = str(row.get("license") or "").lower()
+    if licence not in LICENCES or not _host_ok(row.get("url", "")) or not 20 <= seconds <= 900:
         return None
     return {
         "id": row["id"], "title": str(row.get("title") or "Untitled")[:120], "creator": str(row.get("creator") or "")[:80],
-        "licence": row["license"].upper(), "seconds": round(seconds, 1), "preview_url": row["url"],
+        "licence": licence.upper(), "seconds": round(seconds, 1), "preview_url": row["url"],
         "source_url": row.get("foreign_landing_url") or "", "source": row.get("source") or "",
+        "credit": licence in {"by", "by-sa"},
     }
 
 
@@ -63,8 +66,10 @@ async def search(query: str) -> list[dict[str, Any]]:
     hit = _cache.get(key)
     if hit and time.monotonic() - hit[0] < 1800:
         return hit[1]
-    body = await _get(API, {"q": key, "license": "cc0,pdm", "page_size": 20, "mature": "false"})
-    tracks = [t for t in (_track(r) for r in body.get("results", [])) if t][:12]
+    body = await _get(API, {"q": key, "license": "cc0,pdm,by,by-sa", "page_size": 20, "mature": "false"})
+    found = [t for t in (_track(r) for r in body.get("results", [])) if t]
+    # Prefer full songs over short effects.
+    tracks = sorted(found, key=lambda t: t["seconds"] < 45)[:12]
     if len(_cache) > 200:
         _cache.clear()
     _cache[key] = (time.monotonic(), tracks)
@@ -88,7 +93,7 @@ async def fetch(user: User, project: StudioProject, track_id: str) -> StudioAsse
             await download(track["preview_url"], path, HOSTS)
             return await projects.save_asset(
                 user_id=user.id, project_id=project.id, path=path, role="music", filename=track["title"],
-                provenance={"track_id": track_id, "licence": track["licence"], "creator": track["creator"], "source_url": track["source_url"]},
+                provenance={"track_id": track_id, "licence": track["licence"], "creator": track["creator"], "source_url": track["source_url"], "credit": track["credit"]},
             )
         except (ProviderError, MediaError) as exc:
             raise HTTPException(status_code=502, detail="That track couldn't be downloaded. Try another.") from exc

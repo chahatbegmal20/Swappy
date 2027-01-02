@@ -365,6 +365,43 @@ def _model_tag() -> dict[str, Any]:
     return {"model": done["model_label"], "provider": done["provider_label"]} if done and done.get("status") == "succeeded" else {}
 
 
+class Advice(BaseModel):
+    reply: str
+
+
+ADVICE = """You are AI Help inside Swappy Studio. Help the creator with hooks, captions, scripts, ideas and content advice.
+Answer directly in `reply`, in plain text. Be specific and practical. Don't claim to have made or changed any media."""
+
+_WRITING = re.compile(r"\b(write|draft|suggest|give me|come up with|brainstorm|ideas? for|help me (write|think))\b.{0,60}"
+                      r"\b(hooks?|captions?|scripts?|titles?|hashtags?|ideas?|descriptions?|copy|bio|outline|posts?)\b", re.I)
+_ASKING = re.compile(r"(what|why|how|should|which|when|where|who|is|are|do|does|tell me)\b", re.I)
+
+
+def wants_advice(text: str, following: bool = False) -> bool:
+    """Writing and advice requests on a project that has no edit yet."""
+    t = text.strip()
+    if _ASKING.match(t) and t.endswith("?"):
+        return True
+    if _WRITING.search(t):
+        return True
+    if re.search(r"\b(make|create|generate|produce|build|plan|turn|convert)\b.{0,40}\b(videos?|reels?|images?|photos?|clips?|carousel)\b", t, re.I):
+        return False
+    if following and not re.search(r"\b\d+[- ]?(s|sec|seconds?|minutes?)\b.{0,40}\b(video|reel|clip)\b", t, re.I):
+        return True
+    return False
+
+
+async def advise(user: User, project: StudioProject, text: str) -> None:
+    llm.problem.set("")
+    ctx = await context.project_context(user, project, None)
+    answer = await llm.ask(user, ADVICE, {"request": text, "context": ctx}, Advice, capability="conversation")
+    if answer is None or not answer.reply.strip():
+        why = llm.problem.get() if llm.allowed(user) else ""
+        await projects.say(project, "studio", f"I couldn't answer that right now. {why}".strip())
+        return
+    await projects.say(project, "studio", answer.reply.strip()[:4000], **_model_tag())
+
+
 async def handle(user: User, project: StudioProject, version: StudioVersion, text: str) -> StudioVersion | None:
     """Run the request through tools. None hands it back to the plain editor."""
     calls = recognise(text)

@@ -171,6 +171,23 @@ async def test_ai_help_uses_validated_model_tool_calls(studio, files, monkeypatc
     assert after["version"]["id"] == data["version"]["id"]
 
 
+async def test_ai_help_answers_writing_requests_on_an_empty_project(studio, monkeypatch):
+    pid = await studio.project()
+
+    async def fake(user, system, data, shape, **kw):
+        assert shape is agent.Advice
+        return shape(reply="Three hooks for your coffee reel.")
+
+    monkeypatch.setattr(llm, "ask", fake)
+    data = await studio.tell(pid, "Write three hooks for my coffee reel")
+    assert data["version"] is None
+    assert data["project"]["messages"][-1]["text"] == "Three hooks for your coffee reel."
+    data = await studio.tell(pid, "Make them shorter")
+    assert data["version"] is None
+    assert not agent.wants_advice("Make a video about coffee", following=True)
+    assert not agent.wants_advice("A 15-second cinematic video of Melbourne at night", following=True)
+
+
 def test_scene_prompts_do_not_add_people():
     from apps.api.studio.prompts import shot_prompt
     from apps.api.studio.schemas import ShotSpec

@@ -4,13 +4,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+from datetime import timedelta
+
 from fastapi import HTTPException
 
 from apps.api.ai import registry
 from apps.api.core.config import settings
-from apps.api.models.database import User
+from apps.api.models.database import User, utcnow
 from apps.api.services import subscription_service
 from apps.api.studio.config import studio_settings
+from apps.api.studio.documents import StudioJob
 
 Depth = Literal["basic", "standard", "premium", "business"]
 
@@ -29,6 +32,7 @@ class Entitlement:
     generation_modes: tuple[str, ...]
     agent_tools: Literal["basic", "full"]
     voiceover: bool
+    weekly_videos: int | None = None
 
 
 _ALL_MODES = ("economy", "professional", "cinematic")
@@ -40,8 +44,8 @@ def _table() -> dict[str, Entitlement]:
     return {
         "free": Entitlement("free", "Free", False, False, "basic", base, 3, 0, 0, _ALL_MODES, "basic", False),
         "silver": Entitlement("silver", "Silver", False, False, "standard", base, 8, 0, 0, _ALL_MODES, "basic", False),
-        "platinum": Entitlement("platinum", "Platinum", True, True, "premium", 20, 6, 8, 45, _ALL_MODES, "full", True),
-        "radiant": Entitlement("radiant", "Radiant", True, True, "premium", base, 10, 12, 60, _ALL_MODES, "full", True),
+        "platinum": Entitlement("platinum", "Platinum", True, True, "premium", 20, 6, 8, 45, _ALL_MODES, "full", True, 20),
+        "radiant": Entitlement("radiant", "Radiant", True, True, "premium", base, 10, 12, 60, _ALL_MODES, "full", True, 40),
         "studio": Entitlement("studio", "Business", True, True, "business", base, 10, 12, 60, _ALL_MODES, "full", True),
         "house": Entitlement("house", "Business Plus", True, True, "business", 80, 16, 14, 75, _ALL_MODES, "full", True),
     }
@@ -91,6 +95,26 @@ def require_chat_model(user: User, requested: str | None) -> registry.ModelSpec:
     if ent.choose_model and preferred in allowed:
         return allowed[preferred]
     return allowed.get(default) or registry.models()["openai/gpt-oss-20b"]
+
+
+async def require_video_quota(user: User) -> None:
+    """Platinum allows 20 videos a week and Radiant 40, counting updates."""
+    limit = for_user(user).weekly_videos
+    if not limit:
+        return
+    since = utcnow() - timedelta(days=7)
+    used = await StudioJob.find(
+        StudioJob.user_id == user.id,
+        StudioJob.kind == "generate",
+        StudioJob.created_at >= since,
+        {"state": {"$in": ["queued", "running", "succeeded"]}},
+        {"params.counts_as_video": True},
+    ).count()
+    if used >= limit:
+        raise HTTPException(
+            status_code=402,
+            detail=f"Your plan includes {limit} videos a week, including updates. Try again after the weekly limit resets.",
+        )
 
 
 def require_premium(user: User, what: str) -> Entitlement:

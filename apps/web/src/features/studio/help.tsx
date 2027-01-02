@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowUp, Cpu, Undo2 } from "lucide-react";
+import { ArrowUp, Check, Copy, Cpu, Download, Undo2 } from "lucide-react";
+import { downloadTextFile } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { studio } from "./client";
 import { useEditor } from "./editor-context";
@@ -16,6 +17,7 @@ export function Help() {
   const client = useQueryClient();
   const [text, setText] = useState(() => (typeof window === "undefined" ? "" : sessionStorage.getItem(`swappy_draft_${id}`) ?? ""));
   const [sending, setSending] = useState("");
+  const [copied, setCopied] = useState(-1);
   useEffect(() => sessionStorage.removeItem(`swappy_draft_${id}`), [id]);
   const list = useRef<HTMLDivElement>(null);
   const { messages, pending_action: pending } = state.project;
@@ -29,7 +31,7 @@ export function Help() {
   const ideas = !timeline
     ? state.assets.length
       ? ["Make a 15-second video from my media", "Generate an image of a sunlit studio backdrop"]
-      : ["A 15-second cinematic video of Melbourne at night", "Generate an image of a ceramic cup on marble"]
+      : ["A 15-second cinematic video of Melbourne at night", "Generate an image of a ceramic cup on marble", "Suggest three hooks for my next video"]
     : timeline.output === "video"
       ? ["Make the opening more engaging", "Analyse this video", ...(full ? ["Make it look professionally filmed", "Create 3 clips"] : []), "Add captions", "Prepare it for Instagram Reels"]
       : ["Make it a bit warmer", "Analyse this image", "Crop it to 4:5", "Make it look like vintage film"];
@@ -83,7 +85,7 @@ export function Help() {
         {!messages.length && !sending && (
           <div className="st-rise">
             <p className="font-display text-lg font-medium">What should we work on?</p>
-            <p className="mt-1 text-[13px] leading-relaxed text-[var(--st-mute)]">Ask for an edit, a new shot or feedback. Changes land on the timeline and can be undone.</p>
+            <p className="mt-1 text-[13px] leading-relaxed text-[var(--st-mute)]">Ask for an edit, a new shot, a caption or feedback. Changes land on the timeline and can be undone.</p>
             <div className="mt-4 flex flex-col items-start gap-1.5">
               {ideas.map((i) => (
                 <button key={i} type="button" className="st-chip text-left" onClick={() => setText(i)}>
@@ -99,16 +101,22 @@ export function Help() {
           return m.role === "user" ? (
             <Bubble key={`${m.at}-${i}`} text={m.text} />
           ) : (
-            <div key={`${m.at}-${i}`} className={cn("space-y-2", last && "st-fade")}>
+            <div key={`${m.at}-${i}`} className={cn("group space-y-2", last && "st-fade")}>
               <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[var(--st-soft)]">{m.text}</p>
-              {(m.tools?.length || m.model) && (
-                <div className="flex flex-wrap items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                   {m.tools?.map((t) => (
                     <span key={t} className="st-tag">{nice(t)}</span>
                   ))}
                   {m.model && <span className="text-[10.5px] text-[var(--st-mute)]">{m.model}{m.provider ? ` · ${m.provider}` : ""}</span>}
-                </div>
-              )}
+                  <span className="ml-auto flex transition-opacity lg:opacity-0 lg:focus-within:opacity-100 lg:group-hover:opacity-100">
+                    <Btn icon size="sm" tone="ghost" aria-label="Copy reply" title="Copy reply" onClick={() => navigator.clipboard.writeText(m.text).then(() => setCopied(i)).catch(() => undefined)}>
+                      {copied === i ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                    </Btn>
+                    <Btn icon size="sm" tone="ghost" aria-label="Download reply" title="Download reply" onClick={() => downloadTextFile(`${state.project.title || "swappy"}-reply.txt`, m.text)}>
+                      <Download className="h-3 w-3" />
+                    </Btn>
+                  </span>
+              </div>
               {(m.open || undoable) && (
                 <div className="flex flex-wrap gap-1.5">
                   {m.open && <Btn size="sm" onClick={() => follow(m)}>{OPEN[m.open]}</Btn>}
@@ -169,7 +177,7 @@ export function Help() {
                 void send(text);
               }
             }}
-            placeholder={timeline ? "Ask for a change…" : "Describe what you want to make…"}
+            placeholder={timeline ? "Ask for a change…" : "Describe an idea or ask a question…"}
             className="min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-[13px] outline-none placeholder:text-[rgba(244,241,236,.38)] focus-visible:!outline-none"
           />
           <Btn icon tone="primary" type="submit" aria-label="Send" disabled={!text.trim() || !!sending}>

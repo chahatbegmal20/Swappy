@@ -9,7 +9,7 @@ import { QuoteBody } from "./create-tool";
 import { useEditor, type DialogId } from "./editor-context";
 import { pickRenders } from "./stage";
 import { isActive, type Asset, type Metadata, type Mode } from "./types";
-import { Bar, Btn, Group, Modal, money, nice, Pick, Text, when } from "./ui";
+import { Bar, Btn, Group, Modal, nice, Pick, Text, tokenLabel, when } from "./ui";
 
 export function Dialogs({ open }: { open: DialogId }) {
   const { openDialog, api } = useEditor();
@@ -21,6 +21,7 @@ export function Dialogs({ open }: { open: DialogId }) {
     details: ["Project details", <DetailsBody key="d" />, true],
     generate: ["Generate with AI", <QuoteBody key="g" />, false],
     models: ["AI models and usage", <ModelsBody key="m" />, true],
+    save: ["Save this video", <SaveBody key="s" />, false],
   }[open];
   return (
     <Modal title={title as string} onClose={close} wide={wide as boolean}>
@@ -260,7 +261,7 @@ function ModelsBody() {
             </div>
             <p className="mt-1 text-[var(--st-soft)]">{o.model_label || o.actual_model || o.resolved_model || o.requested_model} {o.provider_label && `· ${o.provider_label}`}</p>
             <p className="st-mono text-[11px] text-[var(--st-mute)]">
-              {[o.actual_model, o.duration_ms ? `${(o.duration_ms / 1000).toFixed(1)} s` : "", o.input_tokens + o.output_tokens ? `${o.input_tokens + o.output_tokens} tokens` : "", o.cost_usd ? money(o.cost_usd) : "", when(o.created_at)].filter(Boolean).join(" · ")}
+              {[o.actual_model, o.duration_ms ? `${(o.duration_ms / 1000).toFixed(1)} s` : "", o.input_tokens + o.output_tokens ? `${o.input_tokens + o.output_tokens} tokens` : "", o.cost_usd ? tokenLabel(o.cost_usd) : "", when(o.created_at)].filter(Boolean).join(" · ")}
             </p>
             {o.requested_model && o.resolved_model && o.requested_model !== o.resolved_model && <p className="text-[11px] text-[var(--st-mute)]">Requested {o.requested_model}</p>}
             {o.fallback_reason && <p className="mt-1 text-[11px] text-[var(--st-accent)]">{o.fallback_reason}</p>}
@@ -305,7 +306,7 @@ export function History() {
         <Group title="Generations">
           {state.generations.map((g) => (
             <div key={g.id} className="text-xs">
-              <p className="flex justify-between gap-2"><span>{nice(g.task)}</span><span className="st-mono">{money(g.cost_usd)}</span></p>
+              <p className="flex justify-between gap-2"><span>{nice(g.task)}</span><span className="st-mono">{tokenLabel(g.cost_usd)}</span></p>
               <p className="text-[11px] text-[var(--st-mute)]">{g.model} · {nice(g.state)} · {when(g.created_at)}</p>
               {g.error && <p className="text-[11px] text-[#e0a0a0]">{g.error}</p>}
             </div>
@@ -320,5 +321,36 @@ export function History() {
         </div>
       </Group>
     </>
+  );
+}
+
+function SaveBody() {
+  const { state, api, id, openDialog } = useEditor();
+  const current = state.project.title.trim();
+  const fresh = !current || current.toLowerCase() === "untitled";
+  const [title, setTitle] = useState(fresh ? "" : current);
+  const name = title.trim();
+
+  async function save() {
+    if (!name) return;
+    const ok = await api.run("Saving", () => studio.change(id, { title: name }));
+    if (ok) openDialog(null);
+  }
+
+  return (
+    <Group>
+      <p className="text-sm leading-relaxed text-[var(--st-soft)]">
+        {fresh
+          ? "The video is ready. Name this project and save it."
+          : `The video is ready. Save the update under ${current}?`}
+      </p>
+      {fresh && <Text label="Project name" value={title} onChange={setTitle} max={120} placeholder="Project name" />}
+      <div className="flex flex-wrap gap-2">
+        <Btn tone="primary" disabled={!name || !!api.busy} onClick={() => void save()}>
+          {fresh ? "Save project" : `Update ${current}`}
+        </Btn>
+        <Btn tone="ghost" disabled={!!api.busy} onClick={() => openDialog(null)}>Not now</Btn>
+      </div>
+    </Group>
   );
 }

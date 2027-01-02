@@ -1,6 +1,19 @@
 import type { User } from "./store";
 
 function getApiBase() {
+  if (typeof window !== "undefined") {
+    const { protocol, hostname } = window.location;
+    if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1") {
+      // Local pages talk to the local API, even when NEXT_PUBLIC_API_URL points at the live service.
+      // Use 127.0.0.1 so Windows doesn't resolve localhost to ::1 while the API
+      // is bound to IPv4 only (which makes fetch/uploads hang).
+      return "http://127.0.0.1:8000";
+    }
+    const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
+    if (configured) return configured.replace(/\/$/, "");
+    return `${protocol}//${hostname}:8000`;
+  }
+
   const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
   if (
     configured &&
@@ -8,17 +21,6 @@ function getApiBase() {
   ) {
     return configured.replace(/\/$/, "");
   }
-
-  if (typeof window !== "undefined") {
-    const { protocol, hostname } = window.location;
-    if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1") {
-      // Use 127.0.0.1 so Windows doesn't resolve localhost to ::1 while the API
-      // is bound to IPv4 only (which makes fetch/uploads hang).
-      return "http://127.0.0.1:8000";
-    }
-    return `${protocol}//${hostname}:8000`;
-  }
-
   return "http://127.0.0.1:8000";
 }
 
@@ -191,6 +193,12 @@ export interface SubscriptionStatus {
   trials_remaining: number;
   trial_days?: number;
   groq_access: string;
+}
+
+export interface BillingCatalogue {
+  checkout: boolean;
+  activation: boolean;
+  plans: Record<string, { amount: number; currency: string; interval: string; available: boolean }>;
 }
 
 export interface AgentChatMessage {
@@ -575,13 +583,21 @@ class ApiClient {
     return this.request("/api/v1/subscriptions/me");
   }
 
-  async updateSubscription(data: {
-    plan: "silver" | "platinum" | "radiant" | "studio" | "house";
-    country: string;
-  }): Promise<SubscriptionStatus> {
-    return this.request("/api/v1/subscriptions/me", {
-      method: "PUT",
+  async getBilling(): Promise<BillingCatalogue> {
+    return this.request("/api/v1/subscriptions/billing");
+  }
+
+  async startCheckout(data: { plan: string; country: string }): Promise<{ url: string }> {
+    return this.request("/api/v1/subscriptions/checkout", {
+      method: "POST",
       body: JSON.stringify(data),
+    });
+  }
+
+  async confirmCheckout(sessionId: string): Promise<SubscriptionStatus> {
+    return this.request("/api/v1/subscriptions/confirm", {
+      method: "POST",
+      body: JSON.stringify({ session_id: sessionId }),
     });
   }
 

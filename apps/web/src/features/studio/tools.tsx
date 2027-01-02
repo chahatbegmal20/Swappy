@@ -391,7 +391,7 @@ export function AudioTool() {
               </Btn>
             </form>
             <div className="flex flex-wrap gap-1.5">
-              {["cinematic", "lofi", "upbeat", "ambient", "acoustic"].map((m) => (
+              {["pop", "hip hop", "electronic", "rock", "acoustic", "cinematic"].map((m) => (
                 <button key={m} type="button" className="st-chip" onClick={() => search(m)}>
                   {nice(m)}
                 </button>
@@ -409,7 +409,7 @@ export function AudioTool() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs">{t.title}</p>
                       <p className="truncate text-[10.5px] text-[var(--st-mute)]">
-                        {tc(t.seconds)} · {t.licence} {t.creator && `· ${t.creator}`}
+                        {tc(t.seconds)} · {t.licence}{t.credit ? " · credit the artist" : ""} {t.creator && `· ${t.creator}`}
                       </p>
                     </div>
                     <Btn
@@ -427,7 +427,7 @@ export function AudioTool() {
                 ))}
               </ul>
             )}
-            <p className="text-[11px] text-[var(--st-mute)]">Public-domain tracks from Openverse.</p>
+            <p className="text-[11px] leading-relaxed text-[var(--st-mute)]">Songs you can reuse, from Openverse. Commercial catalogues such as Spotify can&apos;t be copied into a video. Credit the artist when the licence asks for it.</p>
           </div>
         )}
         <Uploader roles={["music", "voiceover", "sfx"]} />
@@ -440,7 +440,7 @@ export function AudioTool() {
             <Pick label="Voice" value={voice} options={["Kore", "Puck", "Charon", "Aoede", "Fenrir"].map((v) => ({ id: v, label: v }))} onChange={setVoice} />
             {askVoice ? (
               <div className="space-y-2 rounded-lg bg-[var(--st-accent-wash)] p-3 text-xs">
-                <p>Generate with {tts?.model_label || "Gemini"}? This uses your AI budget.</p>
+                <p>Generate with {tts?.model_label || "Gemini"}? This uses your tokens.</p>
                 <div className="flex gap-2">
                   <Btn
                     size="sm"

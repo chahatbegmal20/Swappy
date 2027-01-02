@@ -38,6 +38,8 @@ New collections: `studio_ai_operations`, `studio_analyses`, `studio_media_featur
 
 `apps/web/src/features/studio` contains the home screen, tool rail, live canvas, timeline, AI Help, insights and export. The Edit view plays source media directly, so volume changes are heard at once. The Rendered view shows transitions, looks and built-in sounds.
 
+The former Score, Editor and AI help pages now redirect into Studio: `/upload` to `?start=analyse`, `/editor` to `?start=upload` and `/agents` to `?start=help`. Earlier scored drafts stay available from Home at `/project/{id}`, and an earlier AI help conversation can be read from the AI Help picker.
+
 ## Deployment
 
 Deploy the API before the website. The older API cannot read timelines that use the new fields. Add `GEMINI_API_KEY` to the live API task before expecting Gemini there.

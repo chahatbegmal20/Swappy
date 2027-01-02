@@ -43,21 +43,21 @@ export const PLANS: {
       "Qwen scores trends, audience, timing, and the full draft",
       "A personalised recommendation and a ready next move",
       "One-button download of the edit and the original file",
-      "20 AI recommendations a day",
+      "20 videos a week, including updates",
     ],
   },
   {
     id: "radiant",
     audience: "individual",
     name: "Radiant",
-    eyebrow: "AI help",
+    eyebrow: "Studio",
     summary:
       "AI that recommends, edits, and helps you grow a content line in your voice.",
     includes: [
       "Qwen scores trends and the rest of the draft",
       "Hooks, captions, scripts, and edits you can download",
       "Series ideas and publish moves for your account",
-      "40 AI turns a day",
+      "40 videos a week, including updates",
     ],
   },
   {
@@ -90,23 +90,24 @@ export const PLANS: {
   },
 ];
 
-/** Creator markets, largest first. Prices are weekly. */
+/** Creator markets. Australia is the default. Prices are weekly. */
 export const PLAN_COUNTRIES: PlanCountry[] = [
-  { code: "US", name: "United States", currency: "USD", locale: "en-US", creators: "16.9M", prices: { silver: 9, platinum: 19, radiant: 39, studio: 79, house: 159 } },
-  { code: "ID", name: "Indonesia", currency: "IDR", locale: "id-ID", creators: "15.3M", prices: { silver: 49000, platinum: 99000, radiant: 199000, studio: 429000, house: 869000 } },
-  { code: "PK", name: "Pakistan", currency: "PKR", locale: "en-PK", creators: "12.4M", prices: { silver: 750, platinum: 1590, radiant: 3290, studio: 6590, house: 13250 } },
-  { code: "BR", name: "Brazil", currency: "BRL", locale: "pt-BR", creators: "12.1M", prices: { silver: 29, platinum: 59, radiant: 119, studio: 255, house: 512 } },
-  { code: "BD", name: "Bangladesh", currency: "BDT", locale: "en-BD", creators: "8.45M", prices: { silver: 299, platinum: 649, radiant: 1299, studio: 2590, house: 5290 } },
-  { code: "IN", name: "India", currency: "INR", locale: "en-IN", creators: "6.62M", prices: { silver: 249, platinum: 499, radiant: 999, studio: 2190, house: 4390 } },
-  { code: "TH", name: "Thailand", currency: "THB", locale: "th-TH", creators: "6.32M", prices: { silver: 149, platinum: 299, radiant: 599, studio: 1290, house: 2590 } },
-  { code: "VN", name: "Vietnam", currency: "VND", locale: "vi-VN", creators: "5.96M", prices: { silver: 79000, platinum: 169000, radiant: 349000, studio: 690000, house: 1390000 } },
-  { code: "NG", name: "Nigeria", currency: "NGN", locale: "en-NG", creators: "5.72M", prices: { silver: 3900, platinum: 7900, radiant: 15900, studio: 34200, house: 68900 } },
-  { code: "PH", name: "Philippines", currency: "PHP", locale: "en-PH", creators: "5.14M", prices: { silver: 199, platinum: 399, radiant: 799, studio: 1750, house: 3490 } },
-  { code: "NP", name: "Nepal", currency: "NPR", locale: "ne-NP", creators: "4.48M", prices: { silver: 349, platinum: 749, radiant: 1499, studio: 3090, house: 6190 } },
-  { code: "SA", name: "Saudi Arabia", currency: "SAR", locale: "ar-SA", creators: "4.36M", prices: { silver: 29, platinum: 59, radiant: 119, studio: 255, house: 512 } },
-  { code: "IQ", name: "Iraq", currency: "IQD", locale: "ar-IQ", creators: "4.20M", prices: { silver: 4500, platinum: 9500, radiant: 19500, studio: 39500, house: 79500 } },
-  { code: "ET", name: "Ethiopia", currency: "ETB", locale: "en-ET", creators: "4.03M", prices: { silver: 299, platinum: 649, radiant: 1299, studio: 2590, house: 5290 } },
-  { code: "MY", name: "Malaysia", currency: "MYR", locale: "ms-MY", creators: "3.55M", prices: { silver: 19, platinum: 39, radiant: 79, studio: 169, house: 339 } },
+  { code: "AU", name: "Australia", currency: "AUD", locale: "en-AU", creators: "—", prices: { silver: 9, platinum: 15, radiant: 29, studio: 59, house: 99 } },
+  { code: "US", name: "United States", currency: "USD", locale: "en-US", creators: "16.9M", prices: { silver: 9, platinum: 15, radiant: 29, studio: 59, house: 99 } },
+  { code: "ID", name: "Indonesia", currency: "IDR", locale: "id-ID", creators: "15.3M", prices: { silver: 49000, platinum: 99000, radiant: 148000, studio: 320000, house: 541000 } },
+  { code: "PK", name: "Pakistan", currency: "PKR", locale: "en-PK", creators: "12.4M", prices: { silver: 750, platinum: 1590, radiant: 2450, studio: 4920, house: 8250 } },
+  { code: "BR", name: "Brazil", currency: "BRL", locale: "pt-BR", creators: "12.1M", prices: { silver: 29, platinum: 59, radiant: 89, studio: 190, house: 319 } },
+  { code: "BD", name: "Bangladesh", currency: "BDT", locale: "en-BD", creators: "8.45M", prices: { silver: 299, platinum: 649, radiant: 966, studio: 1930, house: 3290 } },
+  { code: "IN", name: "India", currency: "INR", locale: "en-IN", creators: "6.62M", prices: { silver: 249, platinum: 499, radiant: 743, studio: 1640, house: 2730 } },
+  { code: "TH", name: "Thailand", currency: "THB", locale: "th-TH", creators: "6.32M", prices: { silver: 149, platinum: 299, radiant: 445, studio: 963, house: 1610 } },
+  { code: "VN", name: "Vietnam", currency: "VND", locale: "vi-VN", creators: "5.96M", prices: { silver: 79000, platinum: 169000, radiant: 260000, studio: 515000, house: 865000 } },
+  { code: "NG", name: "Nigeria", currency: "NGN", locale: "en-NG", creators: "5.72M", prices: { silver: 3900, platinum: 7900, radiant: 11800, studio: 25500, house: 42900 } },
+  { code: "PH", name: "Philippines", currency: "PHP", locale: "en-PH", creators: "5.14M", prices: { silver: 199, platinum: 399, radiant: 594, studio: 1310, house: 2170 } },
+  { code: "NP", name: "Nepal", currency: "NPR", locale: "ne-NP", creators: "4.48M", prices: { silver: 349, platinum: 749, radiant: 1110, studio: 2310, house: 3850 } },
+  { code: "SA", name: "Saudi Arabia", currency: "SAR", locale: "ar-SA", creators: "4.36M", prices: { silver: 29, platinum: 59, radiant: 89, studio: 190, house: 319 } },
+  { code: "IQ", name: "Iraq", currency: "IQD", locale: "ar-IQ", creators: "4.20M", prices: { silver: 4500, platinum: 9500, radiant: 14500, studio: 29500, house: 49500 } },
+  { code: "ET", name: "Ethiopia", currency: "ETB", locale: "en-ET", creators: "4.03M", prices: { silver: 299, platinum: 649, radiant: 966, studio: 1930, house: 3290 } },
+  { code: "MY", name: "Malaysia", currency: "MYR", locale: "ms-MY", creators: "3.55M", prices: { silver: 19, platinum: 39, radiant: 59, studio: 126, house: 211 } },
 ];
 
 export function countryByCode(code: string | undefined): PlanCountry {
@@ -114,6 +115,7 @@ export function countryByCode(code: string | undefined): PlanCountry {
 }
 
 export function formatPlanPrice(country: PlanCountry, amount: number): string {
+  if (country.currency === "AUD") return `A$${amount}`;
   return new Intl.NumberFormat(country.locale, {
     style: "currency",
     currency: country.currency,

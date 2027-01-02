@@ -22,7 +22,7 @@ export const CAPABILITIES: Capability[] = [
     description:
       "Score a draft for hook strength, audience fit, trend match, and timing before you publish.",
     status: "available",
-    href: "/upload",
+    href: "/studio?start=analyse",
   },
   {
     id: "trends",
@@ -38,7 +38,7 @@ export const CAPABILITIES: Capability[] = [
     description:
       "Bring video, audio, thumbnails, and scripts into one intelligence pass.",
     status: "available",
-    href: "/upload",
+    href: "/studio?start=analyse",
   },
   {
     id: "studio",
@@ -54,7 +54,7 @@ export const CAPABILITIES: Capability[] = [
     description:
       "Ask AI for a hook, caption, script, or the next change to a draft.",
     status: "available",
-    href: "/agents",
+    href: "/studio?start=help",
   },
   {
     id: "studio-make",
@@ -70,7 +70,7 @@ export const CAPABILITIES: Capability[] = [
     description:
       "Cut clips, join them, add a song, and download a short video.",
     status: "available",
-    href: "/editor",
+    href: "/studio?start=upload",
   },
   {
     id: "mcp-edit",
@@ -78,7 +78,7 @@ export const CAPABILITIES: Capability[] = [
     description:
       "Use the score and AI notes to decide what to change before you publish.",
     status: "available",
-    href: "/editor",
+    href: "/studio?start=upload",
   },
   {
     id: "campaigns",

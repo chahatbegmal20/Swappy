@@ -62,7 +62,7 @@ class UserResponse(BaseModel):
     language: str
     avatar_url: Optional[str] = None
     subscription_plan: str = "free"
-    subscription_country: str = "US"
+    subscription_country: str = "AU"
     agent_trial_uses: int = 0
     created_at: datetime
     # True if the account has a Swappy email/password credential set. Social-only
@@ -297,6 +297,15 @@ class SubscriptionStatus(BaseModel):
 class SubscriptionUpdate(BaseModel):
     plan: str
     country: str
+
+
+class CheckoutRequest(BaseModel):
+    plan: str
+    country: str = "AU"
+
+
+class CheckoutConfirm(BaseModel):
+    session_id: str
 
 
 class AgentSettingsUpdate(BaseModel):

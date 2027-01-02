@@ -52,9 +52,11 @@ export default function TermsPage() {
       <section>
         <h2>5. Plans</h2>
         <p>
-          Plans and weekly prices are shown on the Plans page. Choosing a plan does
-          not charge a card. Paid checkout is not connected yet. Free accounts include
-          2 free prompts at signup, refreshed every 28 days. After that, choose Radiant or Business Plus, or wait for the refresh.
+          Plans are shown on the Plans page in Australian dollars. Silver is A$9,
+          Platinum is A$15 and Radiant is A$29 a week. Business is A$59 and Business
+          Plus is A$99 a week. Stripe takes the payment. Platinum includes 20 videos
+          a week and Radiant includes 40, counting updates. Free accounts include 2
+          free prompts at signup, refreshed every 28 days.
         </p>
       </section>
 

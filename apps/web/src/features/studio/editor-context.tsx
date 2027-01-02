@@ -9,7 +9,7 @@ import type { StudioApi } from "./use-studio";
 
 export type ToolId = "media" | "create" | "clips" | "audio" | "text" | "captions" | "transitions" | "effects" | "templates" | "analysis";
 export type SideId = "help" | "properties" | "insights" | "history";
-export type DialogId = "export" | "publish" | "generate" | "models" | "details" | null;
+export type DialogId = "export" | "publish" | "generate" | "models" | "details" | "save" | null;
 
 export interface Editor {
   id: string;
