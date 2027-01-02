@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   User,
   Mail,
@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { AuthGuard } from "@/components/auth-guard";
 import { StudioShell } from "@/components/studio/studio-shell";
+import { CancelPlan } from "@/components/cancel-plan";
 
 const REGIONS = [
   "Global", "North America", "Europe", "Asia Pacific", "Latin America",
@@ -125,6 +126,15 @@ function SettingsContent() {
     onSuccess: () => {
       router.replace("/");
     },
+  });
+
+  const billing = useQuery({
+    queryKey: ["billing"],
+    queryFn: () => api.getBilling(),
+  });
+  const subscription = useQuery({
+    queryKey: ["subscription"],
+    queryFn: () => api.getSubscription(),
   });
 
   const tier: string = user?.tier || "Free";
@@ -322,6 +332,8 @@ function SettingsContent() {
             </div>
           </CardContent>
         </Card>
+
+        <CancelPlan billing={billing.data} subscription={subscription.data} />
 
         {/* Danger Zone */}
         <Card className="border-red-900/50 bg-surface">

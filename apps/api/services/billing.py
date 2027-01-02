@@ -38,9 +38,11 @@ def payment_links() -> dict[str, str]:
 
 def catalogue() -> dict[str, Any]:
     links = payment_links()
+    ready = bool(settings.STRIPE_SECRET_KEY.strip())
     return {
         "checkout": bool(links),
-        "activation": bool(settings.STRIPE_SECRET_KEY.strip()),
+        "activation": ready,
+        "manage": ready,
         "plans": {
             plan: {**OFFERS[plan], "available": plan in links}
             for plan in OFFERS
@@ -90,6 +92,137 @@ def _secret() -> str:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Stripe isn't connected on this server yet.")
     stripe.api_key = key
     return key
+
+
+def _value(obj: Any, key: str) -> Any:
+    if obj is None:
+        return None
+    if isinstance(obj, dict):
+        return obj.get(key)
+    return getattr(obj, key, None)
+
+
+def _period_end(subscription: Any) -> int | None:
+    end = _value(subscription, "current_period_end")
+    if end:
+        return int(end)
+    items = _value(_value(subscription, "items"), "data") or []
+    if items:
+        item_end = _value(items[0], "current_period_end")
+        if item_end:
+            return int(item_end)
+    return None
+
+
+def _active(subscription: Any) -> bool:
+    return _value(subscription, "status") in {"active", "trialing", "past_due"}
+
+
+async def _remember(user: User, customer_id: str | None, subscription_id: str | None) -> None:
+    changed = False
+    if customer_id and user.stripe_customer_id != customer_id:
+        user.stripe_customer_id = customer_id
+        changed = True
+    if subscription_id and user.stripe_subscription_id != subscription_id:
+        user.stripe_subscription_id = subscription_id
+        changed = True
+    if changed:
+        user.updated_at = utcnow()
+        await user.save()
+
+
+def _subscriptions_for(customer_id: str) -> list[Any]:
+    found = stripe.Subscription.list(customer=customer_id, status="all", limit=10)
+    return list(_value(found, "data") or [])
+
+
+async def linked_subscription(user: User) -> Any:
+    """Find the Stripe subscription for this account and store its ids."""
+    _secret()
+    try:
+        if user.stripe_subscription_id:
+            subscription = stripe.Subscription.retrieve(user.stripe_subscription_id)
+            if _active(subscription) or _value(subscription, "cancel_at_period_end"):
+                customer_id = _value(subscription, "customer")
+                await _remember(user, customer_id if isinstance(customer_id, str) else None, _value(subscription, "id"))
+                return subscription
+        customer_ids: list[str] = []
+        if user.stripe_customer_id:
+            customer_ids.append(user.stripe_customer_id)
+        elif user.email:
+            customers = stripe.Customer.list(email=user.email, limit=5)
+            customer_ids.extend(
+                customer_id
+                for customer in (_value(customers, "data") or [])
+                if (customer_id := _value(customer, "id"))
+            )
+        for customer_id in customer_ids:
+            for subscription in _subscriptions_for(customer_id):
+                if _active(subscription):
+                    await _remember(user, customer_id, _value(subscription, "id"))
+                    return subscription
+    except stripe.StripeError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Stripe couldn't look up that subscription.") from exc
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="No Stripe subscription is linked to this account.",
+    )
+
+
+async def renewal_state(user: User) -> dict[str, Any]:
+    state = {"cancel_at_period_end": False, "current_period_end": None, "stripe_linked": False}
+    if not settings.STRIPE_SECRET_KEY.strip():
+        return state
+    if not user.stripe_subscription_id and not user.stripe_customer_id and not user.email:
+        return state
+    try:
+        subscription = await linked_subscription(user)
+    except HTTPException:
+        return state
+    state["stripe_linked"] = True
+    state["cancel_at_period_end"] = bool(_value(subscription, "cancel_at_period_end"))
+    state["current_period_end"] = _period_end(subscription)
+    return state
+
+
+async def cancel_renewal(user: User) -> dict[str, Any]:
+    subscription = await linked_subscription(user)
+    if _value(subscription, "cancel_at_period_end"):
+        return subscription_service.status_for(user) | await renewal_state(user)
+    try:
+        stripe.Subscription.modify(_value(subscription, "id"), cancel_at_period_end=True)
+    except stripe.StripeError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Stripe couldn't cancel that renewal.") from exc
+    return subscription_service.status_for(user) | await renewal_state(user)
+
+
+async def keep_renewal(user: User) -> dict[str, Any]:
+    subscription = await linked_subscription(user)
+    if not _value(subscription, "cancel_at_period_end"):
+        return subscription_service.status_for(user) | await renewal_state(user)
+    try:
+        stripe.Subscription.modify(_value(subscription, "id"), cancel_at_period_end=False)
+    except stripe.StripeError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Stripe couldn't keep that renewal.") from exc
+    return subscription_service.status_for(user) | await renewal_state(user)
+
+
+async def portal_url(user: User) -> str:
+    subscription = await linked_subscription(user)
+    customer_id = user.stripe_customer_id or _value(subscription, "customer")
+    if not isinstance(customer_id, str) or not customer_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No Stripe customer is linked to this account.")
+    try:
+        session = stripe.billing_portal.Session.create(
+            customer=customer_id,
+            return_url=f"{settings.FRONTEND_URL.rstrip('/')}/subscriptions",
+        )
+    except stripe.StripeError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Stripe couldn't open the billing page.") from exc
+    url = _value(session, "url")
+    if not isinstance(url, str) or not url.startswith("https://"):
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Stripe couldn't open the billing page.")
+    return url
 
 
 async def confirm_session(user: User, session_id: str) -> dict[str, Any]:

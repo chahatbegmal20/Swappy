@@ -193,11 +193,15 @@ export interface SubscriptionStatus {
   trials_remaining: number;
   trial_days?: number;
   groq_access: string;
+  cancel_at_period_end?: boolean;
+  current_period_end?: number | null;
+  stripe_linked?: boolean;
 }
 
 export interface BillingCatalogue {
   checkout: boolean;
   activation: boolean;
+  manage?: boolean;
   plans: Record<string, { amount: number; currency: string; interval: string; available: boolean }>;
 }
 
@@ -599,6 +603,18 @@ class ApiClient {
       method: "POST",
       body: JSON.stringify({ session_id: sessionId }),
     });
+  }
+
+  async cancelSubscription(): Promise<SubscriptionStatus> {
+    return this.request("/api/v1/subscriptions/cancel", { method: "POST" });
+  }
+
+  async resumeSubscription(): Promise<SubscriptionStatus> {
+    return this.request("/api/v1/subscriptions/resume", { method: "POST" });
+  }
+
+  async openBillingPortal(): Promise<{ url: string }> {
+    return this.request("/api/v1/subscriptions/portal", { method: "POST" });
   }
 
   // Studio Agents (shared Groq key on the API host)

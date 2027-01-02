@@ -292,6 +292,9 @@ class SubscriptionStatus(BaseModel):
     trials_remaining: int
     trial_days: int = 28
     groq_access: str
+    cancel_at_period_end: bool = False
+    current_period_end: int | None = None
+    stripe_linked: bool = False
 
 
 class SubscriptionUpdate(BaseModel):

@@ -16,7 +16,9 @@ async def billing_catalogue() -> dict:
 
 @router.get("/me", response_model=SubscriptionStatus)
 async def get_subscription(current_user: User = Depends(get_current_user)):
-    return SubscriptionStatus(**subscription_service.status_for(current_user))
+    payload = subscription_service.status_for(current_user)
+    payload.update(await billing.renewal_state(current_user))
+    return SubscriptionStatus(**payload)
 
 
 @router.put("/me", response_model=SubscriptionStatus)
@@ -43,6 +45,21 @@ async def start_checkout(body: CheckoutRequest, current_user: User = Depends(get
 @router.post("/confirm", response_model=SubscriptionStatus)
 async def confirm_checkout(body: CheckoutConfirm, current_user: User = Depends(get_current_user)):
     return SubscriptionStatus(**await billing.confirm_session(current_user, body.session_id.strip()))
+
+
+@router.post("/cancel", response_model=SubscriptionStatus)
+async def cancel_subscription(current_user: User = Depends(get_current_user)):
+    return SubscriptionStatus(**await billing.cancel_renewal(current_user))
+
+
+@router.post("/resume", response_model=SubscriptionStatus)
+async def resume_subscription(current_user: User = Depends(get_current_user)):
+    return SubscriptionStatus(**await billing.keep_renewal(current_user))
+
+
+@router.post("/portal")
+async def open_billing_portal(current_user: User = Depends(get_current_user)) -> dict:
+    return {"url": await billing.portal_url(current_user)}
 
 
 @router.post("/webhook")

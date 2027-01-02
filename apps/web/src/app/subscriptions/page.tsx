@@ -9,6 +9,7 @@ import { Check, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/lib/store";
 import { StudioShell } from "@/components/studio/studio-shell";
+import { CancelPlan } from "@/components/cancel-plan";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -188,6 +189,10 @@ function SubscriptionsContent() {
           );
         })}
       </div>
+
+      {isAuthenticated && (
+        <CancelPlan billing={billing.data} subscription={subQuery.data} />
+      )}
 
       <p className="mt-6 flex items-start gap-2 text-xs leading-relaxed text-muted-atelier">
         <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-champagne" />
