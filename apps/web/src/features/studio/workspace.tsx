@@ -38,7 +38,7 @@ const TOOLS: { id: ToolId; label: string; title: string; icon: LucideIcon; body:
   { id: "analysis", label: "Analyse", title: "Content analysis", icon: ScanSearch, body: AnalysisTool },
 ];
 const SIDES: { id: SideId; label: string }[] = [
-  { id: "help", label: "AI Help" },
+  { id: "help", label: "Ask" },
   { id: "properties", label: "Properties" },
   { id: "insights", label: "Insights" },
   { id: "history", label: "History" },
@@ -155,7 +155,7 @@ function Loaded({ api, state }: { api: StudioApi; state: StudioState }) {
     if (s) setSide((cur) => (cur === "insights" ? cur : "properties"));
   }, []);
 
-  // Follow AI Help's suggestion once, when a new reply arrives.
+  // Follow Studio's suggestion once, when a new reply arrives.
   const messages = state.project.messages;
   const seen = useRef(messages.length);
   useEffect(() => {
@@ -172,6 +172,17 @@ function Loaded({ api, state }: { api: StudioApi; state: StudioState }) {
     }, 0);
     return () => clearTimeout(t);
   }, [messages, openSide]);
+
+  const generating = useRef(false);
+  useEffect(() => {
+    const active = state.jobs.some((j) => j.kind === "generate" && isActive(j));
+    const job = state.jobs.find((j) => j.kind === "generate");
+    const finished = generating.current && !active && job?.state === "succeeded";
+    generating.current = active;
+    if (!finished || !job) return;
+    const video = job.params.counts_as_video || timeline?.output === "video";
+    if (video) setDialog("save");
+  }, [state.jobs, timeline?.output]);
 
   useEffect(() => {
     if (!api.notes.length || api.error) return;
@@ -390,7 +401,7 @@ function Loaded({ api, state }: { api: StudioApi; state: StudioState }) {
         </div>
 
         <nav className="st-mobilebar" aria-label="Workspace">
-          {([["stage", "Preview", MonitorPlay], ["tools", "Tools", SlidersHorizontal], ["side", "AI Help", MessageSquare]] as const).map(([p, label, Icon]) => (
+          {([["stage", "Preview", MonitorPlay], ["tools", "Tools", SlidersHorizontal], ["side", "Ask", MessageSquare]] as const).map(([p, label, Icon]) => (
             <button key={p} type="button" aria-pressed={pane === p} onClick={() => { if (p === "tools" && !tool) setTool("media"); setPane(p); }}>
               <Icon className="h-4 w-4" /> {label}
             </button>

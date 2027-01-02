@@ -85,7 +85,8 @@ export function SocialAuth() {
 
     // Same-tab redirect — no popup blockers, works on phones and first visits.
     // Do not await network calls before navigating (that breaks the user gesture).
-    const url = `${API_BASE}/api/v1/auth/social/${provider}/authorize`;
+    const returnTo = encodeURIComponent(window.location.origin);
+    const url = `${API_BASE}/api/v1/auth/social/${provider}/authorize?return_to=${returnTo}`;
     window.location.assign(url);
   }
 

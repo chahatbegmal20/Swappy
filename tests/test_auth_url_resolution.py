@@ -5,7 +5,16 @@ from apps.api.routers.auth import _get_frontend_base, _get_redirect_uri
 
 
 def test_get_frontend_base_prefers_redirect_base_override():
-    assert _get_frontend_base(redirect_base="https://swappy.example.com") == "https://swappy.example.com"
+    assert _get_frontend_base(redirect_base=settings.FRONTEND_URL) == settings.FRONTEND_URL.rstrip("/")
+
+
+def test_get_frontend_base_rejects_unknown_return_origin():
+    assert _get_frontend_base(redirect_base="https://evil.example") == settings.FRONTEND_URL.rstrip("/")
+
+
+def test_get_frontend_base_allows_local_site_in_development():
+    if settings.is_development:
+        assert _get_frontend_base(redirect_base="http://localhost:3000") == "http://localhost:3000"
 
 
 def test_get_frontend_base_uses_configured_frontend_url_not_api_host():

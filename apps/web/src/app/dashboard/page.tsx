@@ -204,10 +204,10 @@ function DashboardContent() {
           In Studio
         </h3>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Lane title="Create" body="Describe a video or photo and Studio plans it for you." href="/studio" live />
-          <Lane title="Edit" body="Cut, caption and add music to your own footage." href="/studio?start=upload" live />
-          <Lane title="Analyse" body="Check a draft and get changes you can apply." href="/studio?start=analyse" live />
-          <Lane title="AI Help" body="Ask for hooks, captions, ideas or edits." href="/studio?start=help" live />
+          <Lane title="Create" body="Describe a video or photo in Studio." href="/studio" live />
+          <Lane title="Edit" body="Cut, caption and score footage in Studio." href="/studio?start=upload" live />
+          <Lane title="Analyse" body="Check a draft and apply the changes in Studio." href="/studio?start=analyse" live />
+          <Lane title="Help" body="Ask for hooks, captions, ideas or edits in Studio." href="/studio?start=help" live />
         </div>
       </section>
 
@@ -428,7 +428,7 @@ function DashboardContent() {
           <section id="agents" className="rounded-2xl border border-atelier bg-surface/60 p-6 sm:p-8">
             <div className="flex flex-wrap items-center gap-3">
               <Sparkles className="h-5 w-5 text-champagne" />
-              <h3 className="font-display text-2xl text-pearl">AI Help in Studio</h3>
+              <h3 className="font-display text-2xl text-pearl">Help inside Studio</h3>
               <Badge variant="success">Live</Badge>
             </div>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-atelier">
@@ -438,10 +438,10 @@ function DashboardContent() {
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
               <Link
-                href="/studio?start=help"
+                href="/studio"
                 className="inline-flex items-center gap-2 rounded-xl border border-champagne/40 bg-champagne/10 px-3 py-2 text-sm text-pearl transition hover:bg-champagne/15"
               >
-                Open AI Help
+                Open Studio
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link

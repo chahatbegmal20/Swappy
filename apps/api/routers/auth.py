@@ -106,14 +106,36 @@ def _get_request_base(request: Optional[Request], *, default_base: str, prefer_o
     return (default_base or "http://localhost:8000").rstrip("/")
 
 
+def _allowed_frontend_bases() -> set[str]:
+    allowed = {(settings.FRONTEND_URL or "").strip().rstrip("/")}
+    if settings.is_development:
+        allowed.update(
+            {
+                "http://localhost:3000",
+                "http://127.0.0.1:3000",
+                "http://localhost:3001",
+                "http://127.0.0.1:3001",
+            }
+        )
+    for origin in (settings.CORS_ALLOW_ORIGINS or "").split(","):
+        candidate = origin.strip().rstrip("/")
+        if candidate:
+            allowed.add(candidate)
+    return {item for item in allowed if item.startswith("http://") or item.startswith("https://")}
+
+
 def _get_frontend_base(request: Optional[Request] = None, redirect_base: Optional[str] = None) -> str:
     """Return the Next.js origin for post-OAuth browser redirects.
 
     Always use FRONTEND_URL (never the API request Host). An empty/relative base
     would make Location: /auth/callback resolve against :8000 and 404.
+    A return_to origin is accepted only when it is one of the known frontends.
     """
     del request  # kept for call-site compatibility
-    base = (redirect_base or settings.FRONTEND_URL or "").strip().rstrip("/")
+    requested = (redirect_base or "").strip().rstrip("/")
+    if requested in _allowed_frontend_bases():
+        return requested
+    base = (settings.FRONTEND_URL or "").strip().rstrip("/")
     if not base.startswith("http://") and not base.startswith("https://"):
         base = "http://localhost:3000"
     return base
@@ -398,7 +420,11 @@ async def login(body: UserLogin):
 # â”€â”€ OAuth2 authorization code flow â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 @router.get("/social/{provider}/authorize")
-async def social_authorize(provider: str, request: Request):
+async def social_authorize(
+    provider: str,
+    request: Request,
+    return_to: Optional[str] = Query(None),
+):
     """
     Step 1: Redirect the user's browser to the OAuth provider's consent screen.
     The frontend navigates here in the same tab (no popup).
@@ -433,7 +459,7 @@ async def social_authorize(provider: str, request: Request):
         "provider": provider,
         "created_at": time.time(),
         "redirect_uri": redirect_uri,
-        "frontend_base": _get_frontend_base(),
+        "frontend_base": _get_frontend_base(redirect_base=return_to),
     }
 
     if provider == "tiktok":
@@ -497,26 +523,34 @@ async def social_callback(
     if not state_data:
         return _frontend_oauth_error("Invalid or expired sign-in. Close this tab and try again.")
 
+    frontend_base = state_data.get("frontend_base") or _get_frontend_base()
     if state_data.get("provider") and state_data["provider"] != provider:
-        raise HTTPException(status_code=400, detail="OAuth provider mismatch")
+        return _frontend_oauth_error("OAuth provider mismatch.", frontend_base)
 
-    profile = await _exchange_code_for_profile(provider, code, state_data, request=request)
+    try:
+        profile = await _exchange_code_for_profile(provider, code, state_data, request=request)
+        user = await _find_or_create_social_user(
+            provider=provider,
+            provider_user_id=profile["provider_user_id"],
+            email=profile.get("email"),
+            name=profile["name"],
+            avatar=profile.get("avatar"),
+            access_token=profile.get("access_token"),
+            refresh_token=profile.get("refresh_token"),
+            raw_data=profile.get("raw"),
+        )
+        await open_session(user)
+        jwt_token = create_access_token({"sub": str(user.id)})
+    except HTTPException as exc:
+        detail = exc.detail if isinstance(exc.detail, str) else "Sign-in failed."
+        if detail.startswith("Token exchange failed"):
+            detail = "The sign-in provider rejected this login. Try again, and if it keeps failing check the provider secret on the API."
+        return _frontend_oauth_error(detail, frontend_base)
+    except Exception:
+        logger.exception("OAuth %s callback failed", provider)
+        return _frontend_oauth_error("Sign-in failed. Close this tab and try again.", frontend_base)
 
-    user = await _find_or_create_social_user(
-        provider=provider,
-        provider_user_id=profile["provider_user_id"],
-        email=profile.get("email"),
-        name=profile["name"],
-        avatar=profile.get("avatar"),
-        access_token=profile.get("access_token"),
-        refresh_token=profile.get("refresh_token"),
-        raw_data=profile.get("raw"),
-    )
-
-    await open_session(user)
-    jwt_token = create_access_token({"sub": str(user.id)})
-
-    callback_base = state_data.get("frontend_base") or _get_frontend_base()
+    callback_base = frontend_base
     if not str(callback_base).startswith("http"):
         callback_base = _get_frontend_base()
     redirect_url = (

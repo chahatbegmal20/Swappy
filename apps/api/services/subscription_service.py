@@ -8,8 +8,8 @@ wait for that refresh, or choose a weekly plan:
 - platinum, radiant, studio, house: Qwen reads trends and every other score
 - platinum: personalised AI recommendations on a selected project
 - radiant: agents that recommend, edit, and help scale
-- studio: business, from the local equivalent of $79/week
-- house: business plus, up to the local equivalent of $159/week
+- studio: business, A$59/week
+- house: business plus, A$99/week
 """
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ trial_reserved: ContextVar[bool] = ContextVar("trial_reserved", default=False)
 PLANS = ("silver", "platinum", "radiant", "studio", "house")
 GROQ_PLANS = {"platinum", "radiant", "studio", "house"}
 COUNTRY_CODES = {
+    "AU",
     "US",
     "ID",
     "PK",
@@ -221,9 +222,9 @@ def groq_access(user: User) -> str:
 
 def status_for(user: User) -> dict[str, Any]:
     plan = normalize_plan(user)
-    country = (getattr(user, "subscription_country", None) or "US").upper()
+    country = (getattr(user, "subscription_country", None) or "AU").upper()
     if country not in COUNTRY_CODES:
-        country = "US"
+        country = "AU"
     used = trial_uses(user)
     return {
         "plan": plan,
@@ -269,7 +270,7 @@ async def set_plan(user: User, *, plan: str, country: str) -> dict[str, Any]:
     if code not in COUNTRY_CODES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Choose one of the 15 supported countries.",
+            detail="Choose one of the supported countries.",
         )
     user.subscription_plan = chosen
     user.subscription_country = code

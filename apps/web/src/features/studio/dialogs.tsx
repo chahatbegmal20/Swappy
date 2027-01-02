@@ -21,6 +21,7 @@ export function Dialogs({ open }: { open: DialogId }) {
     details: ["Project details", <DetailsBody key="d" />, true],
     generate: ["Generate with AI", <QuoteBody key="g" />, false],
     models: ["AI models and usage", <ModelsBody key="m" />, true],
+    save: ["Save this video", <SaveBody key="s" />, false],
   }[open];
   return (
     <Modal title={title as string} onClose={close} wide={wide as boolean}>
@@ -320,5 +321,36 @@ export function History() {
         </div>
       </Group>
     </>
+  );
+}
+
+function SaveBody() {
+  const { state, api, id, openDialog } = useEditor();
+  const current = state.project.title.trim();
+  const fresh = !current || current.toLowerCase() === "untitled";
+  const [title, setTitle] = useState(fresh ? "" : current);
+  const name = title.trim();
+
+  async function save() {
+    if (!name) return;
+    const ok = await api.run("Saving", () => studio.change(id, { title: name }));
+    if (ok) openDialog(null);
+  }
+
+  return (
+    <Group>
+      <p className="text-sm leading-relaxed text-[var(--st-soft)]">
+        {fresh
+          ? "The video is ready. Name this project and save it."
+          : `The video is ready. Save the update under ${current}?`}
+      </p>
+      {fresh && <Text label="Project name" value={title} onChange={setTitle} max={120} placeholder="Project name" />}
+      <div className="flex flex-wrap gap-2">
+        <Btn tone="primary" disabled={!name || !!api.busy} onClick={() => void save()}>
+          {fresh ? "Save project" : `Update ${current}`}
+        </Btn>
+        <Btn tone="ghost" disabled={!!api.busy} onClick={() => openDialog(null)}>Not now</Btn>
+      </div>
+    </Group>
   );
 }

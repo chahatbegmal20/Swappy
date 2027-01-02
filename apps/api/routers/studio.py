@@ -528,11 +528,21 @@ async def start_generation(project_id: str, body: Approval, user: User = Depends
             raise HTTPException(status_code=422, detail=str(exc)) from exc
     if await StudioJob.find_one(StudioJob.project_id == project.id, StudioJob.kind == "generate", {"state": {"$in": jobs.ACTIVE}}):
         raise HTTPException(status_code=409, detail="Shots are already being made for this project.")
+    video_tasks = {"text_to_video", "image_to_video", "video_edit", "sequence"}
+    counts_as_video = any(scene.generation and scene.generation.task in video_tasks for scene in generate.waiting(version.timeline))
+    if counts_as_video:
+        await entitlements.require_video_quota(user)
     # Approval covers this quote only. Anything left from an earlier approval isn't carried over.
     spent = (await StudioProject.get(project.id)).committed_usd
     await project.set({"approved_budget_usd": round(spent + quote.total_usd, 4)})
     try:
-        await jobs.enqueue(project, version, "generate", {"quoted_usd": quote.total_usd}, f"generate:{version.id}")
+        await jobs.enqueue(
+            project,
+            version,
+            "generate",
+            {"quoted_usd": quote.total_usd, "counts_as_video": counts_as_video},
+            f"generate:{version.id}",
+        )
     except HTTPException:
         await project.set({"approved_budget_usd": spent})
         raise

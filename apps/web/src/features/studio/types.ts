@@ -96,7 +96,7 @@ export interface Job {
   stage: string;
   progress: number;
   error: string;
-  params: { quality?: "preview" | "final" };
+  params: { quality?: "preview" | "final"; counts_as_video?: boolean };
   result: {
     asset_ids?: string[];
     report?: { checks: Check[]; prediction_note: string };

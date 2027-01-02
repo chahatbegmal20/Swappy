@@ -123,7 +123,7 @@ export function Library({ start }: { start?: string }) {
     { label: "Generate image", icon: ImageIcon, run: () => fresh("image"), key: "image" },
     { label: "Repurpose", icon: Scissors, run: () => choose("clips") },
     { label: "Analyse", icon: ScanSearch, run: () => choose("analyse") },
-    { label: "AI Help", icon: MessageSquare, run: () => setOpening("help") },
+    { label: "Ask Studio", icon: MessageSquare, run: () => setOpening("help") },
   ];
   const d = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
 
@@ -283,7 +283,7 @@ export function Library({ start }: { start?: string }) {
         )}
 
         {opening && (
-          <Modal title={opening === "help" ? "AI Help" : "Open project"} onClose={close}>
+          <Modal title={opening === "help" ? "Ask Studio" : "Open project"} onClose={close}>
             {opening === "help" && (
               <div className="space-y-3 border-b border-[var(--st-line)] p-5">
                 <p className="text-sm leading-relaxed text-[var(--st-mute)]">

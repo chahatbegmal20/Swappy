@@ -4,7 +4,8 @@ These are current limits, not planned buttons.
 
 - Generation needs `GEMINI_API_KEY` or `FAL_KEY`, paid generation switched on, caps, and the user's approval. Without that, a from-scratch request can only make labelled simulated shots, and only when simulated generation is on.
 - Direct publishing is not connected. Publish prepares the post details for copying.
-- Card checkout is not connected, and users can still set their own plan through `PUT /api/v1/subscriptions/me`.
+- Paid plans are priced in Australian dollars: Silver A$9, Platinum A$15, Radiant A$29, Business A$59 and Business Plus A$99 a week. Platinum checkout uses the Stripe payment link. The plan turns on only after Stripe confirms the payment. Other paid plans stay closed until their own Stripe payment links are added. `PUT /api/v1/subscriptions/me` no longer grants a paid plan.
+- Platinum allows 20 videos a week and Radiant allows 40, counting creations and updates.
 - The Edit view approximates colour and motion. Transitions, looks and built-in sounds appear in the Rendered view.
 - The live API does not have working S3 storage. The Studio refuses to start in the cloud until that storage is available. Cloud rendering is off by default.
 - There is no text behind a subject, no segmentation, masking or tracking, and no keyframe or speed-ramp editor.
