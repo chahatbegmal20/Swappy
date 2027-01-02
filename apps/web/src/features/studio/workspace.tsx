@@ -43,6 +43,7 @@ const SIDES: { id: SideId; label: string }[] = [
   { id: "insights", label: "Insights" },
   { id: "history", label: "History" },
 ];
+type StudioLayout = { drawer: number; side: number; timeline: number; sideOpen: boolean };
 
 export function Workspace({ id }: { id: string }) {
   const api = useStudio(id);
@@ -86,11 +87,12 @@ function Loaded({ api, state }: { api: StudioApi; state: StudioState }) {
   const [mode, setMode] = useState<"live" | "render">("live");
   const [live, setLive] = useState<Partial<Levels>>({});
   const [held, setHeld] = useState<Partial<Levels>>({});
-  const [layout, setLayout] = useState(() => {
-    const fallback = { drawer: 300, side: 340, timeline: 240, sideOpen: true };
+  const [layout, setLayout] = useState<StudioLayout>(() => {
+    const fallback: StudioLayout = { drawer: 300, side: 340, timeline: 240, sideOpen: true };
     if (typeof window === "undefined") return fallback;
     try {
-      return { ...fallback, ...JSON.parse(localStorage.getItem("swappy_studio_layout") || "null") };
+      const saved = JSON.parse(localStorage.getItem("swappy_studio_layout") || "null") as Partial<StudioLayout> | null;
+      return saved ? { ...fallback, ...saved } : fallback;
     } catch {
       return fallback;
     }
@@ -104,7 +106,7 @@ function Loaded({ api, state }: { api: StudioApi; state: StudioState }) {
         const delta = ((axis === "x" ? m.clientX : m.clientY) - origin) * (invert ? -1 : 1);
         const next = Math.round(start + delta);
         const limits = part === "timeline" ? [120, 460] : part === "drawer" ? [220, 480] : [260, 560];
-        setLayout((cur) => ({ ...cur, [part]: Math.min(limits[1], Math.max(limits[0], next)) }));
+        setLayout((cur: StudioLayout) => ({ ...cur, [part]: Math.min(limits[1], Math.max(limits[0], next)) }));
       };
       const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
       window.addEventListener("pointermove", move);
@@ -313,7 +315,7 @@ function Loaded({ api, state }: { api: StudioApi; state: StudioState }) {
             </Btn>
             <Btn disabled={!timeline} onClick={() => editor.openDialog("export")} aria-label="Export"><Download className="h-3.5 w-3.5" /><span className="hidden sm:inline">Export</span></Btn>
             <Btn tone="primary" disabled={!timeline} onClick={() => editor.openDialog("publish")} aria-label="Publish"><Send className="h-3.5 w-3.5" /><span className="hidden sm:inline">Publish</span></Btn>
-            <Btn className="max-lg:!hidden" aria-pressed={layout.sideOpen} onClick={() => setLayout((cur) => ({ ...cur, sideOpen: !cur.sideOpen }))}>{layout.sideOpen ? "Hide panel" : "Show panel"}</Btn>
+            <Btn className="max-lg:!hidden" aria-pressed={layout.sideOpen} onClick={() => setLayout((cur: StudioLayout) => ({ ...cur, sideOpen: !cur.sideOpen }))}>{layout.sideOpen ? "Hide panel" : "Show panel"}</Btn>
           </div>
         </header>
 
