@@ -175,16 +175,15 @@ function Loaded({ api, state }: { api: StudioApi; state: StudioState }) {
     return () => clearTimeout(t);
   }, [messages, openSide]);
 
-  const generating = useRef(false);
-  useEffect(() => {
-    const active = state.jobs.some((j) => j.kind === "generate" && isActive(j));
+  const generatingNow = state.jobs.some((j) => j.kind === "generate" && isActive(j));
+  const [wasGenerating, setWasGenerating] = useState(generatingNow);
+  if (generatingNow !== wasGenerating) {
+    setWasGenerating(generatingNow);
     const job = state.jobs.find((j) => j.kind === "generate");
-    const finished = generating.current && !active && job?.state === "succeeded";
-    generating.current = active;
-    if (!finished || !job) return;
-    const video = job.params.counts_as_video || timeline?.output === "video";
-    if (video) setDialog("save");
-  }, [state.jobs, timeline?.output]);
+    if (wasGenerating && !generatingNow && job?.state === "succeeded" && (job.params.counts_as_video || timeline?.output === "video")) {
+      setDialog("save");
+    }
+  }
 
   useEffect(() => {
     if (!api.notes.length || api.error) return;

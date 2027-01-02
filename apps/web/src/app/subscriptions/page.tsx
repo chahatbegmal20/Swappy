@@ -48,7 +48,7 @@ function SubscriptionsContent() {
   const checkout = useMutation({
     mutationFn: (plan: PlanId) => api.startCheckout({ plan, country: country.code }),
     onSuccess: ({ url }) => {
-      window.location.href = url;
+      window.location.assign(url);
     },
     onError: (err) => {
       setError(err instanceof Error ? err.message : "Checkout couldn't start.");
